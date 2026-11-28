@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nature Pest Development"
+  short_description: "Build Nature Pest Services safely and consistently"
+  default_prompt: "Use $naturepest-development to plan, implement, verify, and record lessons for the next Nature Pest Services change."
