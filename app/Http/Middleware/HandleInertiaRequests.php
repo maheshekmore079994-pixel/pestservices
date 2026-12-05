@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Support\OrganizationAccess;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -37,6 +39,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         $currentOrganization = null;
+        $access = app(OrganizationAccess::class);
 
         if ($user?->current_organization_id !== null) {
             $organization = $user->organizations()
@@ -57,10 +60,83 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            'authorization' => $this->authorization($user, $access),
             'currentOrganization' => $currentOrganization,
             'locale' => $user === null ? config('app.locale') : $user->locale,
             'supportedLocales' => config('naturepest.locales'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function authorization(?User $user, OrganizationAccess $access): array
+    {
+        $modulePermissions = [
+            'clients' => 'clients.view',
+            'appointments' => 'appointments.view',
+            'inventory' => 'inventory.view',
+            'equipment' => 'equipment.view',
+            'team' => 'team.view',
+            'finance' => 'finance.view',
+            'reports' => 'reports.view',
+        ];
+        $modules = ['dashboard' => $user !== null];
+        $can = fn (string $permission): bool => $user !== null && $access->allows($user, $permission);
+
+        foreach ($modulePermissions as $module => $permission) {
+            $modules[$module] = $user !== null && $access->allows($user, $permission);
+        }
+
+        return [
+            'role' => $user === null ? null : $access->currentRole($user),
+            'isAdministrator' => $user !== null && $access->isOrganizationAdministrator($user),
+            'modules' => $modules,
+            'actions' => [
+                'clients' => [
+                    'create' => $can('clients.create'),
+                    'update' => $can('clients.update'),
+                    'archive' => $can('clients.archive'),
+                    'sites' => [
+                        'create' => $can('clients.sites.create'),
+                        'update' => $can('clients.sites.update'),
+                        'archive' => $can('clients.sites.archive'),
+                    ],
+                ],
+                'appointments' => [
+                    'create' => $can('appointments.create'),
+                    'update' => $can('appointments.update'),
+                    'dispatch' => $can('appointments.dispatch'),
+                    'cancel' => $can('appointments.cancel'),
+                ],
+                'inventory' => [
+                    'products' => [
+                        'create' => $can('inventory.products.create'),
+                        'update' => $can('inventory.products.update'),
+                    ],
+                    'locations' => ['create' => $can('inventory.locations.create')],
+                    'receive' => $can('inventory.receive'),
+                    'viewCost' => $can('inventory.cost.view'),
+                    'lookupBarcode' => $can('inventory.barcodes.lookup'),
+                ],
+                'equipment' => [
+                    'create' => $can('equipment.create'),
+                    'assign' => $can('equipment.assign'),
+                    'maintain' => $can('equipment.maintain'),
+                ],
+                'team' => [
+                    'create' => $can('team.create'),
+                    'roles' => ['manage' => $can('team.roles.manage')],
+                ],
+                'finance' => [
+                    'invoices' => ['manage' => $can('finance.invoices.manage')],
+                    'payments' => ['manage' => $can('finance.payments.manage')],
+                    'expenses' => ['manage' => $can('finance.expenses.manage')],
+                ],
+                'reports' => [
+                    'view' => $can('reports.view'),
+                    'export' => $can('reports.export'),
+                ],
+            ],
         ];
     }
 }

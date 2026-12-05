@@ -11,6 +11,22 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            authorization: {
+                role: string | null;
+                isAdministrator: boolean;
+                modules: Record<
+                    | 'dashboard'
+                    | 'clients'
+                    | 'appointments'
+                    | 'inventory'
+                    | 'equipment'
+                    | 'team'
+                    | 'finance'
+                    | 'reports',
+                    boolean
+                >;
+                actions: Record<string, unknown>;
+            };
             currentOrganization: { id: string; name: string } | null;
             locale: string;
             supportedLocales: Record<string, string>;

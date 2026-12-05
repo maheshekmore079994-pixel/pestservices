@@ -1,13 +1,18 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     Boxes,
     CalendarDays,
     ChartNoAxesCombined,
+    ClipboardList,
+    FileBarChart,
     LayoutDashboard,
+    PackageSearch,
     ReceiptIndianRupee,
+    ScanBarcode,
     ShieldCheck,
     UsersRound,
     UserRoundCog,
+    Warehouse,
     Wrench,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -26,58 +31,151 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutDashboard,
-    },
-    {
-        title: 'Clients & sites',
-        href: '/clients',
-        icon: UsersRound,
-    },
-    {
-        title: 'Appointments',
-        href: '/schedule',
-        icon: CalendarDays,
-    },
-    {
-        title: 'Stock & expiry',
-        href: '/inventory',
-        icon: Boxes,
-    },
-    {
-        title: 'Equipment',
-        href: '/equipment',
-        icon: Wrench,
-    },
-    {
-        title: 'Team',
-        href: '/team',
-        icon: UserRoundCog,
-    },
-    {
-        title: 'Finance',
-        href: '/finance',
-        icon: ReceiptIndianRupee,
-    },
-    {
-        title: 'Reports & audit',
-        href: '/reports',
-        icon: ChartNoAxesCombined,
-    },
-];
-
 const footerNavItems: NavItem[] = [
-    {
-        title: 'Evidence protected',
-        href: '/reports',
-        icon: ShieldCheck,
-    },
+    { title: 'Evidence protected', href: '/reports', icon: ShieldCheck },
 ];
 
 export function AppSidebar() {
+    const modules = usePage().props.authorization.modules;
+    const items: NavItem[] = [
+        { title: 'Dashboard', href: dashboard(), icon: LayoutDashboard },
+    ];
+    if (modules.clients)
+        items.push({
+            title: 'Clients & sites',
+            href: '/clients',
+            icon: UsersRound,
+            items: [
+                {
+                    title: 'Client directory',
+                    href: '/clients',
+                    icon: UsersRound,
+                },
+                {
+                    title: 'Service locations',
+                    href: '/clients#service-sites',
+                    icon: Warehouse,
+                },
+            ],
+        });
+    if (modules.appointments)
+        items.push({
+            title: 'Appointments',
+            href: '/schedule',
+            icon: CalendarDays,
+            items: [
+                { title: 'Schedule', href: '/schedule', icon: CalendarDays },
+                {
+                    title: 'Dispatch queue',
+                    href: '/schedule?status=dispatched',
+                    icon: ClipboardList,
+                },
+                {
+                    title: 'Field progress',
+                    href: '/schedule?status=in_progress',
+                    icon: PackageSearch,
+                },
+            ],
+        });
+    if (modules.inventory)
+        items.push({
+            title: 'Stock & expiry',
+            href: '/inventory',
+            icon: Boxes,
+            items: [
+                {
+                    title: 'Stock control',
+                    href: '/inventory#products',
+                    items: [
+                        {
+                            title: 'Products & batches',
+                            href: '/inventory#products',
+                            icon: Boxes,
+                        },
+                        {
+                            title: 'Expiry watch',
+                            href: '/inventory?expiry=expiring_90',
+                            icon: ShieldCheck,
+                        },
+                        {
+                            title: 'Locations',
+                            href: '/inventory#locations',
+                            icon: Warehouse,
+                        },
+                    ],
+                },
+                {
+                    title: 'Scanner & barcodes',
+                    href: '/inventory#barcodes',
+                    icon: ScanBarcode,
+                },
+            ],
+        });
+    if (modules.equipment)
+        items.push({
+            title: 'Equipment',
+            href: '/equipment',
+            icon: Wrench,
+            items: [
+                { title: 'Asset register', href: '/equipment', icon: Wrench },
+                {
+                    title: 'Custody & maintenance',
+                    href: '/equipment#custody',
+                    icon: ClipboardList,
+                },
+            ],
+        });
+    if (modules.team)
+        items.push({
+            title: 'Team & access',
+            href: '/team',
+            icon: UserRoundCog,
+            items: [
+                { title: 'Employees', href: '/team', icon: UserRoundCog },
+                {
+                    title: 'Roles & permissions',
+                    href: '/team#roles',
+                    icon: ShieldCheck,
+                },
+            ],
+        });
+    if (modules.finance)
+        items.push({
+            title: 'Finance',
+            href: '/finance',
+            icon: ReceiptIndianRupee,
+            items: [
+                {
+                    title: 'Invoices & receipts',
+                    href: '/finance#invoices',
+                    icon: ReceiptIndianRupee,
+                },
+                {
+                    title: 'Payments & expenses',
+                    href: '/finance#payments',
+                    icon: ClipboardList,
+                },
+            ],
+        });
+    if (modules.reports)
+        items.push({
+            title: 'Reports & audit',
+            href: '/reports',
+            icon: ChartNoAxesCombined,
+            items: [
+                {
+                    title: 'Operational reports',
+                    href: '/reports',
+                    icon: FileBarChart,
+                },
+                {
+                    title: 'Audit exports',
+                    href: '/reports#exports',
+                    icon: ShieldCheck,
+                },
+            ],
+        });
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -91,13 +189,14 @@ export function AppSidebar() {
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarHeader>
-
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={items} />
             </SidebarContent>
-
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
+                <NavFooter
+                    items={modules.reports ? footerNavItems : []}
+                    className="mt-auto"
+                />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

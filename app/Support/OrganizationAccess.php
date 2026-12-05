@@ -56,11 +56,21 @@ class OrganizationAccess
 
     public function isOrganizationAdministrator(User $user): bool
     {
-        $organizationId = $this->currentOrganizationId($user);
-        $membership = $this->membership($user, $organizationId);
+        $role = $this->currentRole($user);
 
-        return $membership !== null
-            && in_array($membership['role'], ['owner', 'system_administrator', 'organization_admin', 'administrator', 'admin'], true);
+        return $role !== null
+            && in_array($role, ['owner', 'system_administrator', 'organization_admin', 'administrator', 'admin'], true);
+    }
+
+    public function currentRole(User $user): ?string
+    {
+        $organizationId = $user->current_organization_id;
+
+        if (! is_string($organizationId)) {
+            return null;
+        }
+
+        return $this->membership($user, $organizationId)['role'] ?? null;
     }
 
     /** @return list<string> */

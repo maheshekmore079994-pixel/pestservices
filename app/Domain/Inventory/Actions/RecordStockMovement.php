@@ -30,7 +30,7 @@ class RecordStockMovement
      *   from_location_id?: string|null,
      *   to_location_id?: string|null,
      *   movement_type: 'receipt'|'transfer'|'issue'|'return'|'consume'|'waste'|'loss',
-     *   quantity: numeric-string|int,
+     *   quantity: string|int,
      *   unit_code: string,
      *   idempotency_key: string,
      *   actor_id: int,

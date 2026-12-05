@@ -3,12 +3,16 @@
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\OrganizationSetupController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\ServiceSiteController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', fn (Request $request) => $request->user() === null
+    ? to_route('login')
+    : to_route('dashboard'))->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -28,9 +32,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('schedule/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
     Route::patch('schedule/{appointment}/status', [AppointmentController::class, 'status'])->name('appointments.status');
     Route::patch('schedule/{appointment}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
-    Route::inertia('inventory', 'module', [
-        'module' => ['key' => 'inventory', 'title' => 'Stock & expiry', 'description' => 'Products, batches, FEFO, barcode tokens, movements, and reconciliation.'],
-    ])->name('inventory.index');
+    Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::post('inventory/products', [InventoryController::class, 'storeProduct'])->name('inventory.products.store');
+    Route::put('inventory/products/{product}', [InventoryController::class, 'updateProduct'])->name('inventory.products.update');
+    Route::post('inventory/locations', [InventoryController::class, 'storeLocation'])->name('inventory.locations.store');
+    Route::post('inventory/receipts', [InventoryController::class, 'receive'])->name('inventory.receipts.store');
+    Route::get('inventory/barcodes/lookup', [InventoryController::class, 'lookupBarcode'])->name('inventory.barcodes.lookup');
     Route::inertia('equipment', 'module', [
         'module' => ['key' => 'equipment', 'title' => 'Equipment', 'description' => 'Permanent asset tags, custody, condition, maintenance, and calibration.'],
     ])->name('equipment.index');

@@ -31,3 +31,16 @@ This is an append-only record of findings that should influence later runs. Reco
 - Organization membership alone is too broad for dispatch work. Decision: appointment queries and mutations use the employee's allowed branch set, and every client, site, branch, and technician reference is revalidated server-side.
 - Appointment state is operational evidence, not an editable label. Decision: allow only explicit forward/controlled rollback transitions and append every change to status history with actor, reason, server time, and a matching audit event.
 - Office-entered local appointment times can become ambiguous evidence. Decision: require an IANA timezone with local input, convert to UTC on the Laravel boundary, and retain the chosen timezone for display and audit context.
+
+## 2026-12-05 — office inventory boundary
+
+- A product batch is organization-wide, but its visibility becomes operationally branch-scoped through positive balances at allowed stock locations. Decision: branch staff see only batches, expiry metrics, balances, and movements tied to their permitted locations; the shared product catalogue remains organization-wide.
+- `quantity_received` duplicates the append-only movement ledger and can drift under retries or later corrections. Decision: receiving never increments that legacy field; current quantity and receipt evidence are derived from idempotent movements and the locked balance projection until the redundant column is removed by a later migration.
+- Barcode tokens do not yet carry a location or visit-allocation scope sufficient for branch-safe office lookup. Decision: restrict generic barcode lookup to organization administrators until allocation/location linkage supplies a defensible narrower scope.
+- Recalled products can be incorrectly reactivated through an intermediate inactive status. Decision: generic product editing cannot move a recalled product to any other state; a future controlled release workflow must capture approver and evidence.
+
+## 2026-12-05 — private back-office access
+
+- The initial release is an internal operations platform for administrators and invited staff, not a public customer-acquisition site. Decision: `/` enters the staff authentication flow, public self-registration is disabled, and future staff provisioning must be an authenticated, permission-checked, audited invitation or administrator action.
+- Navigation visibility needs one consistent permission source across responsive web, future PWA/API clients, and packaged applications. Decision: Laravel shares a server-derived role, module-capability map, and action-capability map; clients may use it for presentation, while every endpoint continues to enforce authorization independently.
+- Nature Pest Services will supply its current operational data after the core workflows stabilize, but the product must remain reusable by other pest-control organizations. Decision: keep organizations, branches, roles, terminology, units, service types, numbering, and imports configurable; demo and customer-specific records stay outside production migrations and domain rules.
