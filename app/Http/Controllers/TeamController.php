@@ -8,6 +8,7 @@ use App\Http\Requests\Team\UpdateTeamMemberRequest;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\OrganizationAccess;
+use App\Support\RoleCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class TeamController extends Controller
 {
-    public function index(Request $request, OrganizationAccess $access): Response|RedirectResponse
+    public function index(Request $request, OrganizationAccess $access, RoleCatalog $catalog): Response|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -43,8 +44,7 @@ class TeamController extends Controller
                 ->orderBy('branches.name')])
             ->orderBy('users.name')
             ->get();
-        /** @var array<string, array{label: string, permissions: list<string>}> $roleDefinitions */
-        $roleDefinitions = config('naturepest_access.roles', []);
+        $roleDefinitions = $catalog->definitions($organizationId);
         /** @var array<string, string> $permissionLabels */
         $permissionLabels = config('naturepest_access.permissions', []);
         $roles = collect($roleDefinitions);
@@ -87,6 +87,7 @@ class TeamController extends Controller
                     'key' => $key,
                     'label' => $definition['label'],
                     'permissions' => $definition['permissions'],
+                    'system' => $definition['system'],
                 ])->values(),
                 'permissions' => collect($permissionLabels)->map(fn (string $label, string $key) => [
                     'key' => $key,

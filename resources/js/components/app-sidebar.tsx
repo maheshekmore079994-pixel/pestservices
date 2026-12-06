@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Activity,
     Boxes,
     CalendarDays,
     ChartNoAxesCombined,
@@ -53,7 +54,7 @@ export function AppSidebar() {
                 },
                 {
                     title: 'Service locations',
-                    href: '/clients#service-sites',
+                    href: '/service-sites',
                     icon: Warehouse,
                 },
             ],
@@ -105,8 +106,13 @@ export function AppSidebar() {
                     ],
                 },
                 {
+                    title: 'Movement ledger',
+                    href: '/inventory/movements',
+                    icon: ClipboardList,
+                },
+                {
                     title: 'Scanner & barcodes',
-                    href: '/inventory#barcodes',
+                    href: '/inventory/barcodes',
                     icon: ScanBarcode,
                 },
             ],
@@ -134,10 +140,16 @@ export function AppSidebar() {
                 { title: 'Employees', href: '/team', icon: UserRoundCog },
                 {
                     title: 'Roles & permissions',
-                    href: '/team#roles',
+                    href: '/roles',
                     icon: ShieldCheck,
                 },
             ],
+        });
+    if (modules.activity)
+        items.push({
+            title: 'Activity log',
+            href: '/activity',
+            icon: Activity,
         });
     if (modules.finance)
         items.push({

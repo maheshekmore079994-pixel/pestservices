@@ -32,4 +32,10 @@ class Client extends Model
     {
         return $this->hasMany(ServiceSite::class);
     }
+
+    /** @return HasMany<Appointment, $this> */
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
 }

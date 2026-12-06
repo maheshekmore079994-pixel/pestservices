@@ -86,3 +86,29 @@ Next:
 - Add the work-order/job-slip custody model and a staged alias-mapping review for real clients, sites, technicians, and service codes.
 - Implement sticker issue/use/return/fault/loss reconciliation and stock movement posting with approval.
 - Build finance ledgers and audit exports before enabling revenue, collections, profitability, or receivables charts.
+
+## 2026-12-07 — operational workspace polish and custom access roles
+
+Completed in this run:
+
+- Separated client accounts from branch-scoped service locations and added client/site drill-down sheets, complete account and address fields, guarded archive confirmations, filters, and server-side pagination.
+- Split inventory catalogue, append-only stock movement history, and barcode/sticker evidence into focused workspaces instead of mixing unrelated panels on the product page.
+- Added organization-scoped custom role CRUD alongside read-only system presets, explicit permission selection, assignment counts, assigned-role archive protection, and audit events.
+- Added a permission-controlled organization activity log with search, action/result filters, pagination, and evidence details while preserving append-only audit records.
+- Corrected navigation routes and module capabilities so service sites, movements, barcodes, roles, and activity no longer depend on placeholder hash links.
+- Recorded the UI/domain research, the corrected information architecture, legacy-import limits, reusable findings, and the explicit permission-snapshot decision in ADR 0003.
+
+Verification:
+
+- Backend: 124 tests, 703 assertions passed, including cross-organization role IDs, assigned-role archive conflicts, activity scope, service-site branch scope, stock movement separation, and barcode registry scope.
+- PHP formatting and static analysis: passed.
+- Frontend formatting/lint and TypeScript: passed.
+- Production build: passed; Laravel Wayfinder generated the new route types.
+- QA database migration: passed and the local QA server starts on `127.0.0.1:8099`.
+- Interactive visual review is pending because the browser access host reported unavailable; command-level, route, test, type, and build verification are complete.
+
+Next:
+
+- Restore the browser access host and visually inspect the client detail sheet, service-site workspace, role matrix, activity evidence sheet, movement ledger, and barcode registry at desktop and mobile widths.
+- Build the staged client/site/technician/service alias-mapping review before importing job-slip and signed-slip history.
+- Continue with equipment custody, work-order/job-slip custody, and visit issue/use/return/waste/loss reconciliation.

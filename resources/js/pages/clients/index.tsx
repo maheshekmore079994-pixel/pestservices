@@ -1,13 +1,19 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
 import {
+    Activity,
     Archive,
     Building2,
+    CalendarClock,
     ChevronLeft,
     ChevronRight,
+    Eye,
+    Mail,
     MapPin,
     MoreHorizontal,
     Pencil,
+    Phone,
     Plus,
+    ReceiptIndianRupee,
     Search,
     ShieldCheck,
     UserRoundPlus,
@@ -49,6 +55,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 
 type Site = {
@@ -76,10 +89,47 @@ type Client = {
     contactName: string | null;
     email: string | null;
     phone: string | null;
+    taxId: string | null;
+    billingAddress: {
+        line_1?: string | null;
+        line_2?: string | null;
+        city?: string | null;
+        state?: string | null;
+        postal_code?: string | null;
+        country_code?: string | null;
+    } | null;
+    creditTermsDays: number;
+    notes: string | null;
     status: string;
     sitesCount: number;
     updatedAt: string;
     sites: Site[];
+};
+type SelectedClient = Omit<Client, 'sitesCount' | 'sites'> & {
+    sites: {
+        id: string;
+        code: string;
+        name: string;
+        city: string;
+        status: string;
+        addressLine1: string;
+        branch: { name: string; code: string } | null;
+    }[];
+    appointments: {
+        id: string;
+        number: string;
+        status: string;
+        serviceType: string;
+        scheduledStart: string;
+        site: string;
+        technician: string | null;
+    }[];
+    activity: {
+        id: string;
+        action: string;
+        actor: string;
+        occurredAt: string | null;
+    }[];
 };
 type Props = {
     clients:
@@ -102,6 +152,12 @@ type Props = {
         to: number | null;
     };
     filters: { search?: string; status?: string; type?: string };
+    summary: {
+        totalClients: number;
+        activeClients: number;
+        serviceSites: number;
+    };
+    selectedClient: SelectedClient | null;
     permissions: {
         create: boolean;
         update: boolean;
@@ -196,6 +252,9 @@ function ClientDialog({
                                             <SelectItem value="residential">
                                                 Residential
                                             </SelectItem>
+                                            <SelectItem value="industrial">
+                                                Industrial
+                                            </SelectItem>
                                             <SelectItem value="government">
                                                 Government
                                             </SelectItem>
@@ -256,11 +315,100 @@ function ClientDialog({
                                 />
                                 <InputError message={errors.email} />
                             </div>
-                            <input
-                                type="hidden"
-                                name="credit_terms_days"
-                                value="0"
-                            />
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid gap-2">
+                                    <Label>Tax / GST identifier</Label>
+                                    <Input
+                                        name="tax_id"
+                                        defaultValue={client?.taxId ?? ''}
+                                        placeholder="Optional GSTIN or tax ID"
+                                    />
+                                    <InputError message={errors.tax_id} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label>Credit terms (days)</Label>
+                                    <Input
+                                        name="credit_terms_days"
+                                        type="number"
+                                        min="0"
+                                        max="365"
+                                        required
+                                        defaultValue={
+                                            client?.creditTermsDays ?? 0
+                                        }
+                                    />
+                                    <InputError
+                                        message={errors.credit_terms_days}
+                                    />
+                                </div>
+                            </div>
+                            <fieldset className="grid gap-3 rounded-xl border p-4">
+                                <legend className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                    Billing address
+                                </legend>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <Input
+                                        name="billing_address[line_1]"
+                                        defaultValue={
+                                            client?.billingAddress?.line_1 ?? ''
+                                        }
+                                        placeholder="Address line 1"
+                                        className="sm:col-span-2"
+                                    />
+                                    <Input
+                                        name="billing_address[line_2]"
+                                        defaultValue={
+                                            client?.billingAddress?.line_2 ?? ''
+                                        }
+                                        placeholder="Address line 2"
+                                        className="sm:col-span-2"
+                                    />
+                                    <Input
+                                        name="billing_address[city]"
+                                        defaultValue={
+                                            client?.billingAddress?.city ?? ''
+                                        }
+                                        placeholder="City"
+                                    />
+                                    <Input
+                                        name="billing_address[state]"
+                                        defaultValue={
+                                            client?.billingAddress?.state ?? ''
+                                        }
+                                        placeholder="State"
+                                    />
+                                    <Input
+                                        name="billing_address[postal_code]"
+                                        defaultValue={
+                                            client?.billingAddress
+                                                ?.postal_code ?? ''
+                                        }
+                                        placeholder="Postal code"
+                                    />
+                                    <Input
+                                        name="billing_address[country_code]"
+                                        defaultValue={
+                                            client?.billingAddress
+                                                ?.country_code ?? 'IN'
+                                        }
+                                        maxLength={2}
+                                        placeholder="Country"
+                                        className="uppercase"
+                                    />
+                                </div>
+                                <InputError message={errors.billing_address} />
+                            </fieldset>
+                            <div className="grid gap-2">
+                                <Label>Office notes</Label>
+                                <textarea
+                                    name="notes"
+                                    defaultValue={client?.notes ?? ''}
+                                    rows={3}
+                                    placeholder="Commercial terms, communication preferences, or account context"
+                                    className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                />
+                                <InputError message={errors.notes} />
+                            </div>
                             <DialogFooter>
                                 <Button
                                     type="button"
@@ -290,150 +438,6 @@ function ClientDialog({
     );
 }
 
-function SiteDialog({
-    client,
-    site,
-    children,
-}: {
-    client: Client;
-    site?: Site;
-    children: React.ReactNode;
-}) {
-    const [open, setOpen] = useState(false);
-    const editing = site !== undefined;
-    return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>
-                        {editing ? 'Edit service site' : 'Add service site'}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {editing ? 'Update' : 'Create'} a visitable location for{' '}
-                        {client.name}.
-                    </DialogDescription>
-                </DialogHeader>
-                <Form
-                    action={
-                        editing
-                            ? `/clients/${client.id}/sites/${site.id}`
-                            : `/clients/${client.id}/sites`
-                    }
-                    method={editing ? 'put' : 'post'}
-                    disableWhileProcessing
-                    onSuccess={() => setOpen(false)}
-                    className="grid gap-4"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-                                <div className="grid gap-2">
-                                    <Label>Site code</Label>
-                                    <Input
-                                        name="code"
-                                        required
-                                        defaultValue={site?.code}
-                                        placeholder="SITE-01"
-                                        className="uppercase"
-                                    />
-                                    <InputError message={errors.code} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label>Site name</Label>
-                                    <Input
-                                        name="name"
-                                        required
-                                        defaultValue={site?.name}
-                                        placeholder="Head office / Plant 1"
-                                    />
-                                    <InputError message={errors.name} />
-                                </div>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label>Address</Label>
-                                <Input
-                                    name="address_line_1"
-                                    required
-                                    defaultValue={site?.addressLine1}
-                                    placeholder="Building, street, area"
-                                />
-                                <InputError message={errors.address_line_1} />
-                            </div>
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="grid gap-2">
-                                    <Label>City</Label>
-                                    <Input
-                                        name="city"
-                                        required
-                                        defaultValue={site?.city}
-                                    />
-                                    <InputError message={errors.city} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label>State</Label>
-                                    <Input
-                                        name="state"
-                                        defaultValue={site?.state ?? ''}
-                                        placeholder="Maharashtra"
-                                    />
-                                    <InputError message={errors.state} />
-                                </div>
-                            </div>
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="grid gap-2">
-                                    <Label>Postal code</Label>
-                                    <Input
-                                        name="postal_code"
-                                        defaultValue={site?.postalCode ?? ''}
-                                    />
-                                    <InputError message={errors.postal_code} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label>Contact phone</Label>
-                                    <Input
-                                        name="phone"
-                                        defaultValue={site?.phone ?? ''}
-                                    />
-                                    <InputError message={errors.phone} />
-                                </div>
-                            </div>
-                            <input
-                                type="hidden"
-                                name="country_code"
-                                value={site?.countryCode ?? 'IN'}
-                            />
-                            <input
-                                type="hidden"
-                                name="timezone"
-                                value={site?.timezone ?? 'Asia/Kolkata'}
-                            />
-                            <input type="hidden" name="status" value="active" />
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setOpen(false)}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    className="bg-emerald-700 hover:bg-emerald-800"
-                                    disabled={processing}
-                                >
-                                    {processing ? <Spinner /> : <MapPin />}{' '}
-                                    {editing ? 'Save site' : 'Add site'}
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 export default function ClientsIndex(props: Props) {
     const data = Array.isArray(props.clients)
         ? props.clients
@@ -452,6 +456,37 @@ export default function ClientsIndex(props: Props) {
     const [search, setSearch] = useState(props.filters.search ?? '');
     const [status, setStatus] = useState(props.filters.status ?? 'all');
     const [type, setType] = useState(props.filters.type ?? 'all');
+    const selectedListClient = props.selectedClient
+        ? data.find((client) => client.id === props.selectedClient?.id)
+        : undefined;
+    const openClient = (clientId: string) =>
+        router.get(
+            '/clients',
+            {
+                search,
+                status,
+                type,
+                page: meta.currentPage,
+                selected: clientId,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                only: ['selectedClient'],
+            },
+        );
+    const closeClient = () =>
+        router.get(
+            '/clients',
+            { search, status, type, page: meta.currentPage },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                only: ['selectedClient'],
+            },
+        );
 
     const applyFilters = (event: React.FormEvent) => {
         event.preventDefault();
@@ -492,7 +527,7 @@ export default function ClientsIndex(props: Props) {
                     <Card className="gap-1 py-4 shadow-none">
                         <CardContent className="px-4">
                             <p className="text-2xl font-semibold tabular-nums">
-                                {meta.total}
+                                {props.summary.totalClients}
                             </p>
                             <p className="text-xs text-muted-foreground">
                                 Total client records
@@ -502,27 +537,20 @@ export default function ClientsIndex(props: Props) {
                     <Card className="gap-1 py-4 shadow-none">
                         <CardContent className="px-4">
                             <p className="text-2xl font-semibold tabular-nums">
-                                {
-                                    data.filter(
-                                        (client) => client.status === 'active',
-                                    ).length
-                                }
+                                {props.summary.activeClients}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                Active on this page
+                                Active clients
                             </p>
                         </CardContent>
                     </Card>
                     <Card className="col-span-2 gap-1 py-4 shadow-none sm:col-span-1">
                         <CardContent className="px-4">
                             <p className="text-2xl font-semibold tabular-nums">
-                                {data.reduce(
-                                    (sum, client) => sum + client.sitesCount,
-                                    0,
-                                )}
+                                {props.summary.serviceSites}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                Service sites on this page
+                                Service sites
                             </p>
                         </CardContent>
                     </Card>
@@ -621,7 +649,19 @@ export default function ClientsIndex(props: Props) {
                                 {data.map((client) => (
                                     <div
                                         key={client.id}
-                                        className="grid gap-3 p-4 transition-colors hover:bg-muted/30 lg:grid-cols-[120px_minmax(220px,1.1fr)_minmax(220px,1fr)_100px_44px] lg:items-center"
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => openClient(client.id)}
+                                        onKeyDown={(event) => {
+                                            if (
+                                                event.key === 'Enter' ||
+                                                event.key === ' '
+                                            ) {
+                                                event.preventDefault();
+                                                openClient(client.id);
+                                            }
+                                        }}
+                                        className="grid cursor-pointer gap-3 p-4 transition-colors hover:bg-muted/40 focus-visible:bg-muted focus-visible:outline-none lg:grid-cols-[120px_minmax(220px,1.1fr)_minmax(220px,1fr)_100px_44px] lg:items-center"
                                     >
                                         <div>
                                             <p className="font-mono text-xs font-semibold text-emerald-700">
@@ -659,54 +699,6 @@ export default function ClientsIndex(props: Props) {
                                                                 <MapPin className="size-3 text-emerald-600" />{' '}
                                                                 {site.name} ·{' '}
                                                                 {site.city}
-                                                                {props
-                                                                    .permissions
-                                                                    .updateSite &&
-                                                                    site.status !==
-                                                                        'archived' && (
-                                                                        <SiteDialog
-                                                                            client={
-                                                                                client
-                                                                            }
-                                                                            site={
-                                                                                site
-                                                                            }
-                                                                        >
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="ghost"
-                                                                                size="icon"
-                                                                                className="size-7"
-                                                                                aria-label={`Edit ${site.name}`}
-                                                                            >
-                                                                                <Pencil className="size-3" />
-                                                                            </Button>
-                                                                        </SiteDialog>
-                                                                    )}
-                                                                {props
-                                                                    .permissions
-                                                                    .archiveSite &&
-                                                                    site.status !==
-                                                                        'archived' && (
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="size-7 text-muted-foreground hover:text-destructive"
-                                                                            aria-label={`Archive ${site.name}`}
-                                                                            onClick={() =>
-                                                                                router.patch(
-                                                                                    `/clients/${client.id}/sites/${site.id}/archive`,
-                                                                                    {},
-                                                                                    {
-                                                                                        preserveScroll: true,
-                                                                                    },
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            <Archive className="size-3" />
-                                                                        </Button>
-                                                                    )}
                                                             </div>
                                                         ))}
                                                 </div>
@@ -732,6 +724,10 @@ export default function ClientsIndex(props: Props) {
                                                     variant="ghost"
                                                     size="icon"
                                                     aria-label={`Actions for ${client.name}`}
+                                                    title={`Actions for ${client.name}`}
+                                                    onClick={(event) =>
+                                                        event.stopPropagation()
+                                                    }
                                                 >
                                                     <MoreHorizontal />
                                                 </Button>
@@ -739,16 +735,12 @@ export default function ClientsIndex(props: Props) {
                                             <DropdownMenuContent align="end">
                                                 {props.permissions
                                                     .createSite && (
-                                                    <SiteDialog client={client}>
-                                                        <DropdownMenuItem
-                                                            onSelect={(event) =>
-                                                                event.preventDefault()
-                                                            }
-                                                        >
+                                                    <DropdownMenuItem asChild>
+                                                        <Link href="/service-sites">
                                                             <Building2 /> Add
                                                             service site
-                                                        </DropdownMenuItem>
-                                                    </SiteDialog>
+                                                        </Link>
+                                                    </DropdownMenuItem>
                                                 )}
                                                 {props.permissions.update && (
                                                     <ClientDialog
@@ -771,6 +763,9 @@ export default function ClientsIndex(props: Props) {
                                                             <DropdownMenuItem
                                                                 className="text-destructive"
                                                                 onClick={() =>
+                                                                    window.confirm(
+                                                                        `Archive ${client.name}? All active service sites will also be archived.`,
+                                                                    ) &&
                                                                     router.patch(
                                                                         `/clients/${client.id}/archive`,
                                                                         {},
@@ -828,6 +823,345 @@ export default function ClientsIndex(props: Props) {
                     </div>
                 )}
             </div>
+
+            <Sheet
+                open={props.selectedClient !== null}
+                onOpenChange={(open) => !open && closeClient()}
+            >
+                <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+                    {props.selectedClient && (
+                        <>
+                            <SheetHeader className="border-b p-5 pr-12">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Badge variant="outline">
+                                        {props.selectedClient.code}
+                                    </Badge>
+                                    <Badge
+                                        variant="secondary"
+                                        className="capitalize"
+                                    >
+                                        {props.selectedClient.status}
+                                    </Badge>
+                                </div>
+                                <SheetTitle className="mt-2 text-xl">
+                                    {props.selectedClient.name}
+                                </SheetTitle>
+                                <SheetDescription className="capitalize">
+                                    {props.selectedClient.type} client ·{' '}
+                                    {props.selectedClient.sites.length} service
+                                    sites
+                                </SheetDescription>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    {selectedListClient &&
+                                        props.permissions.update && (
+                                            <ClientDialog
+                                                client={selectedListClient}
+                                            >
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                >
+                                                    <Pencil /> Edit client
+                                                </Button>
+                                            </ClientDialog>
+                                        )}
+                                    {selectedListClient &&
+                                        props.permissions.createSite && (
+                                            <Button
+                                                asChild
+                                                size="sm"
+                                                className="bg-emerald-700 hover:bg-emerald-800"
+                                            >
+                                                <Link href="/service-sites">
+                                                    <Plus /> Add site
+                                                </Link>
+                                            </Button>
+                                        )}
+                                </div>
+                            </SheetHeader>
+
+                            <div className="grid gap-6 p-5">
+                                <section>
+                                    <h3 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        Account details
+                                    </h3>
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        <div className="rounded-xl border p-3">
+                                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                <Phone className="size-3.5" />
+                                                Primary contact
+                                            </p>
+                                            <p className="mt-2 text-sm font-medium">
+                                                {props.selectedClient
+                                                    .contactName ??
+                                                    'No contact person'}
+                                            </p>
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                {props.selectedClient.phone ??
+                                                    'No phone'}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border p-3">
+                                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                <Mail className="size-3.5" />
+                                                Email
+                                            </p>
+                                            <p className="mt-2 text-sm font-medium break-all">
+                                                {props.selectedClient.email ??
+                                                    'No email recorded'}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border p-3">
+                                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                <ReceiptIndianRupee className="size-3.5" />
+                                                Billing terms
+                                            </p>
+                                            <p className="mt-2 text-sm font-medium">
+                                                {
+                                                    props.selectedClient
+                                                        .creditTermsDays
+                                                }{' '}
+                                                days
+                                            </p>
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                Tax ID:{' '}
+                                                {props.selectedClient.taxId ??
+                                                    'Not recorded'}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border p-3">
+                                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                <MapPin className="size-3.5" />
+                                                Billing address
+                                            </p>
+                                            <p className="mt-2 text-sm leading-5">
+                                                {[
+                                                    props.selectedClient
+                                                        .billingAddress?.line_1,
+                                                    props.selectedClient
+                                                        .billingAddress?.line_2,
+                                                    props.selectedClient
+                                                        .billingAddress?.city,
+                                                    props.selectedClient
+                                                        .billingAddress?.state,
+                                                    props.selectedClient
+                                                        .billingAddress
+                                                        ?.postal_code,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(', ') ||
+                                                    'No billing address recorded'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    {props.selectedClient.notes && (
+                                        <div className="mt-3 rounded-xl border bg-muted/30 p-3">
+                                            <p className="text-xs font-semibold text-muted-foreground">
+                                                Office notes
+                                            </p>
+                                            <p className="mt-1 text-sm leading-6 whitespace-pre-wrap">
+                                                {props.selectedClient.notes}
+                                            </p>
+                                        </div>
+                                    )}
+                                </section>
+
+                                <section>
+                                    <div className="mb-3 flex items-center justify-between gap-3">
+                                        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            Service sites
+                                        </h3>
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            variant="ghost"
+                                        >
+                                            <Link href="/service-sites">
+                                                View all <Eye />
+                                            </Link>
+                                        </Button>
+                                    </div>
+                                    <div className="space-y-2">
+                                        {props.selectedClient.sites.length ===
+                                        0 ? (
+                                            <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                                                No service site has been added.
+                                            </p>
+                                        ) : (
+                                            props.selectedClient.sites.map(
+                                                (site) => (
+                                                    <div
+                                                        key={site.id}
+                                                        className="rounded-xl border p-3"
+                                                    >
+                                                        <div className="flex items-start justify-between gap-3">
+                                                            <div>
+                                                                <p className="text-sm font-semibold">
+                                                                    {site.name}
+                                                                </p>
+                                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                                    {
+                                                                        site.addressLine1
+                                                                    }
+                                                                    ,{' '}
+                                                                    {site.city}
+                                                                </p>
+                                                            </div>
+                                                            <Badge variant="outline">
+                                                                {site.code}
+                                                            </Badge>
+                                                        </div>
+                                                        {site.branch && (
+                                                            <p className="mt-2 text-[11px] text-muted-foreground">
+                                                                {
+                                                                    site.branch
+                                                                        .name
+                                                                }{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    site.branch
+                                                                        .code
+                                                                }
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                ),
+                                            )
+                                        )}
+                                    </div>
+                                </section>
+
+                                <section>
+                                    <h3 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        Recent appointments
+                                    </h3>
+                                    <div className="space-y-2">
+                                        {props.selectedClient.appointments
+                                            .length === 0 ? (
+                                            <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                                                No appointment history yet.
+                                            </p>
+                                        ) : (
+                                            props.selectedClient.appointments.map(
+                                                (appointment) => (
+                                                    <div
+                                                        key={appointment.id}
+                                                        className="flex items-start gap-3 rounded-xl border p-3"
+                                                    >
+                                                        <CalendarClock className="mt-0.5 size-4 text-emerald-700" />
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <p className="text-sm font-semibold">
+                                                                    {
+                                                                        appointment.serviceType
+                                                                    }
+                                                                </p>
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="capitalize"
+                                                                >
+                                                                    {appointment.status.replaceAll(
+                                                                        '_',
+                                                                        ' ',
+                                                                    )}
+                                                                </Badge>
+                                                            </div>
+                                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                                {new Intl.DateTimeFormat(
+                                                                    'en-IN',
+                                                                    {
+                                                                        dateStyle:
+                                                                            'medium',
+                                                                        timeStyle:
+                                                                            'short',
+                                                                    },
+                                                                ).format(
+                                                                    new Date(
+                                                                        appointment.scheduledStart,
+                                                                    ),
+                                                                )}{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    appointment.site
+                                                                }
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                ),
+                                            )
+                                        )}
+                                    </div>
+                                </section>
+
+                                <section>
+                                    <div className="mb-3 flex items-center justify-between gap-3">
+                                        <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                            <Activity className="size-3.5" />
+                                            Recent activity
+                                        </h3>
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            variant="ghost"
+                                        >
+                                            <Link href="/activity">
+                                                Full log <Eye />
+                                            </Link>
+                                        </Button>
+                                    </div>
+                                    <div className="space-y-2">
+                                        {props.selectedClient.activity
+                                            .length === 0 ? (
+                                            <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                                                No activity recorded for this
+                                                account yet.
+                                            </p>
+                                        ) : (
+                                            props.selectedClient.activity.map(
+                                                (event) => (
+                                                    <div
+                                                        key={event.id}
+                                                        className="flex items-center justify-between gap-3 rounded-xl border p-3"
+                                                    >
+                                                        <div>
+                                                            <p className="text-sm font-medium capitalize">
+                                                                {event.action.replaceAll(
+                                                                    '.',
+                                                                    ' ',
+                                                                )}
+                                                            </p>
+                                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                                {event.actor}
+                                                            </p>
+                                                        </div>
+                                                        <p className="text-right text-[11px] text-muted-foreground">
+                                                            {event.occurredAt
+                                                                ? new Intl.DateTimeFormat(
+                                                                      'en-IN',
+                                                                      {
+                                                                          dateStyle:
+                                                                              'medium',
+                                                                          timeStyle:
+                                                                              'short',
+                                                                      },
+                                                                  ).format(
+                                                                      new Date(
+                                                                          event.occurredAt,
+                                                                      ),
+                                                                  )
+                                                                : '—'}
+                                                        </p>
+                                                    </div>
+                                                ),
+                                            )
+                                        )}
+                                    </div>
+                                </section>
+                            </div>
+                        </>
+                    )}
+                </SheetContent>
+            </Sheet>
         </>
     );
 }

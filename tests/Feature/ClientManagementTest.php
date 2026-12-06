@@ -217,6 +217,45 @@ class ClientManagementTest extends TestCase
         $this->assertSame('Foreign Site', $foreignSite->fresh()->name);
     }
 
+    public function test_service_site_workspace_is_separate_and_branch_scoped(): void
+    {
+        [$manager, $organization] = $this->member('branch_manager', ['clients.view']);
+        $allowedBranch = Branch::create([
+            'organization_id' => $organization->id,
+            'name' => 'Allowed branch',
+            'code' => 'ALLOW',
+        ]);
+        $hiddenBranch = Branch::create([
+            'organization_id' => $organization->id,
+            'name' => 'Hidden branch',
+            'code' => 'HIDE',
+        ]);
+        $allowedClient = $this->client($organization, ['code' => 'ALLOWED']);
+        $hiddenClient = $this->client($organization, ['code' => 'HIDDEN']);
+        $visibleSite = $this->site($organization, $allowedClient, [
+            'branch_id' => $allowedBranch->id,
+            'code' => 'VISIBLE-SITE',
+        ]);
+        $this->site($organization, $hiddenClient, [
+            'branch_id' => $hiddenBranch->id,
+            'code' => 'HIDDEN-SITE',
+        ]);
+        $allowedBranch->users()->attach($manager, [
+            'role' => 'branch_manager',
+            'permissions' => json_encode(['clients.view'], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('service-sites.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('service-sites/index', false)
+                ->has('sites.data', 1)
+                ->where('sites.data.0.id', $visibleSite->id)
+                ->has('options.branches', 1)
+                ->where('options.branches.0.id', $allowedBranch->id));
+    }
+
     /** @return array{User, Organization} */
     private function member(string $role, array $permissions = []): array
     {

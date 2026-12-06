@@ -5,6 +5,7 @@ namespace App\Http\Requests\Team;
 use App\Http\Requests\OrganizationFormRequest;
 use App\Models\User;
 use App\Support\OrganizationAccess;
+use App\Support\RoleCatalog;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -41,7 +42,7 @@ class StoreTeamMemberRequest extends OrganizationFormRequest
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'confirmed', Password::defaults()],
             'locale' => ['required', Rule::in(array_keys(config('naturepest.locales', [])))],
-            'role' => ['required', Rule::in(array_keys(config('naturepest_access.roles', [])))],
+            'role' => ['required', Rule::in(app(RoleCatalog::class)->keys($this->organizationId()))],
             'permissions' => ['required', 'array', 'min:1'],
             'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(config('naturepest_access.permissions', [])))],
             'branch_ids' => ['required', 'array', 'min:1'],

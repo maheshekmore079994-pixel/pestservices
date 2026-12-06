@@ -27,6 +27,7 @@ $permissions = [
     'team.view' => 'View staff',
     'team.create' => 'Create staff accounts',
     'team.roles.manage' => 'Manage staff roles and branch access',
+    'activity.view' => 'View organization activity and audit events',
     'finance.view' => 'View finance',
     'finance.invoices.manage' => 'Manage invoices',
     'finance.payments.manage' => 'Manage payments',
@@ -40,7 +41,7 @@ return [
     'roles' => [
         'organization_admin' => ['label' => 'Administrator', 'permissions' => ['*']],
         'branch_manager' => ['label' => 'Branch manager', 'permissions' => array_values(array_diff(array_keys($permissions), [
-            'team.create', 'team.roles.manage',
+            'team.create', 'team.roles.manage', 'activity.view',
         ]))],
         'dispatcher' => ['label' => 'Dispatcher', 'permissions' => [
             'clients.view', 'appointments.view', 'appointments.create', 'appointments.update',
@@ -65,7 +66,7 @@ return [
         ]],
         'auditor' => ['label' => 'Read-only auditor', 'permissions' => [
             'clients.view', 'appointments.view', 'inventory.view', 'equipment.view',
-            'finance.view', 'reports.view', 'reports.export',
+            'finance.view', 'reports.view', 'reports.export', 'activity.view',
         ]],
     ],
 ];

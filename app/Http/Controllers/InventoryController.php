@@ -129,34 +129,6 @@ class InventoryController extends Controller
             ];
         })->values();
 
-        $recentMovements = DB::table('stock_movements')
-            ->join('products', 'products.id', '=', 'stock_movements.product_id')
-            ->leftJoin('product_batches', 'product_batches.id', '=', 'stock_movements.product_batch_id')
-            ->leftJoin('stock_locations as source', 'source.id', '=', 'stock_movements.from_location_id')
-            ->leftJoin('stock_locations as destination', 'destination.id', '=', 'stock_movements.to_location_id')
-            ->join('users', 'users.id', '=', 'stock_movements.actor_id')
-            ->where('stock_movements.organization_id', $organizationId)
-            ->where(fn ($query) => $query->whereIn('stock_movements.from_location_id', $scopedLocationIds)->orWhereIn('stock_movements.to_location_id', $scopedLocationIds))
-            ->orderByDesc('stock_movements.occurred_at')
-            ->limit(25)
-            ->get([
-                'stock_movements.id', 'stock_movements.movement_type', 'stock_movements.quantity', 'stock_movements.unit_code',
-                'stock_movements.occurred_at', 'stock_movements.reason', 'products.sku', 'products.name as product_name',
-                'product_batches.lot_number', 'source.name as from_location', 'destination.name as to_location', 'users.name as actor_name',
-            ])->map(fn ($movement) => [
-                'id' => $movement->id,
-                'type' => $movement->movement_type,
-                'quantity' => (string) $movement->quantity,
-                'unitCode' => $movement->unit_code,
-                'occurredAt' => $movement->occurred_at,
-                'reason' => $movement->reason,
-                'product' => ['sku' => $movement->sku, 'name' => $movement->product_name],
-                'lotNumber' => $movement->lot_number,
-                'fromLocation' => $movement->from_location,
-                'toLocation' => $movement->to_location,
-                'actorName' => $movement->actor_name,
-            ])->values();
-
         $branches = DB::table('branches')->where('organization_id', $organizationId)->whereIn('id', $branchIds)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']);
 
         return Inertia::render('inventory/index', [
@@ -164,7 +136,6 @@ class InventoryController extends Controller
                 'data' => $mappedProducts,
                 'meta' => ['currentPage' => $products->currentPage(), 'lastPage' => $products->lastPage(), 'total' => $products->total(), 'from' => $products->firstItem(), 'to' => $products->lastItem()],
             ],
-            'recentMovements' => $recentMovements,
             'metrics' => [
                 'activeProducts' => Product::query()->where('organization_id', $organizationId)->where('status', 'active')->count(),
                 'expiredBatches' => $this->scopedBatchCount($organizationId, $scopedLocationIds, fn ($query) => $query->whereDate('product_batches.expires_on', '<', today())),

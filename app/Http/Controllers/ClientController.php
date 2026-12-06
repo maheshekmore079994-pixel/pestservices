@@ -6,6 +6,8 @@ use App\Domain\Audit\Actions\RecordAuditEvent;
 use App\Http\Requests\Clients\ArchiveClientRequest;
 use App\Http\Requests\Clients\StoreClientRequest;
 use App\Http\Requests\Clients\UpdateClientRequest;
+use App\Models\Appointment;
+use App\Models\AuditEvent;
 use App\Models\Client;
 use App\Models\ServiceSite;
 use App\Models\User;
@@ -31,18 +33,23 @@ class ClientController extends Controller
 
         abort_unless($access->allows($user, 'clients.view'), 403);
         $organizationId = $access->currentOrganizationId($user);
+        $branchIds = $access->allowedBranchIds($user);
+        $isAdministrator = $access->isOrganizationAdministrator($user);
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'archived'])],
             'type' => ['nullable', Rule::in(['all', 'residential', 'commercial', 'industrial', 'government'])],
+            'selected' => ['nullable', 'string', 'max:26'],
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
         $status = (string) ($filters['status'] ?? 'all');
         $type = (string) ($filters['type'] ?? 'all');
 
-        $clients = Client::query()
+        $scopedClients = Client::query()
             ->where('organization_id', $organizationId)
+            ->when(! $isAdministrator, fn ($query) => $query->whereHas('sites', fn ($query) => $query->whereIn('branch_id', $branchIds)));
+        $clients = (clone $scopedClients)
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', "%{$search}%")
@@ -56,6 +63,7 @@ class ClientController extends Controller
             ->when($type !== 'all', fn ($query) => $query->where('type', $type))
             ->withCount('sites')
             ->with(['sites' => fn ($query) => $query
+                ->when(! $isAdministrator, fn ($query) => $query->whereIn('branch_id', $branchIds))
                 ->select([
                     'id', 'client_id', 'branch_id', 'code', 'name', 'contact_name', 'phone',
                     'address_line_1', 'address_line_2', 'city', 'state', 'postal_code',
@@ -66,6 +74,22 @@ class ClientController extends Controller
             ->orderBy('id')
             ->paginate(20)
             ->withQueryString();
+        $selectedId = $filters['selected'] ?? null;
+        $selectedClient = is_string($selectedId)
+            ? (clone $scopedClients)
+                ->with([
+                    'sites' => fn ($query) => $query
+                        ->when(! $isAdministrator, fn ($query) => $query->whereIn('branch_id', $branchIds))
+                        ->with('branch:id,name,code')
+                        ->orderBy('name'),
+                    'appointments' => fn ($query) => $query
+                        ->whereIn('branch_id', $branchIds)
+                        ->with(['site:id,name,city', 'assignee:id,name'])
+                        ->orderByDesc('scheduled_start')
+                        ->limit(8),
+                ])
+                ->findOrFail($selectedId)
+            : null;
 
         return Inertia::render('clients/index', [
             'clients' => [
@@ -77,6 +101,10 @@ class ClientController extends Controller
                     'contactName' => $client->contact_name,
                     'email' => $client->email,
                     'phone' => $client->phone,
+                    'taxId' => $client->tax_id,
+                    'billingAddress' => $client->billing_address,
+                    'creditTermsDays' => $client->credit_terms_days,
+                    'notes' => $client->notes,
                     'status' => $client->status,
                     'sitesCount' => $client->sites_count,
                     'updatedAt' => $client->updated_at?->toIso8601String(),
@@ -105,6 +133,69 @@ class ClientController extends Controller
                     'from' => $clients->firstItem(),
                     'to' => $clients->lastItem(),
                 ],
+            ],
+            'summary' => [
+                'totalClients' => (clone $scopedClients)->count(),
+                'activeClients' => (clone $scopedClients)->where('status', 'active')->count(),
+                'serviceSites' => ServiceSite::query()
+                    ->where('organization_id', $organizationId)
+                    ->when(! $isAdministrator, fn ($query) => $query->whereIn('branch_id', $branchIds))
+                    ->count(),
+            ],
+            'selectedClient' => $selectedClient === null ? null : [
+                'id' => $selectedClient->id,
+                'code' => $selectedClient->code,
+                'type' => $selectedClient->type,
+                'name' => $selectedClient->name,
+                'contactName' => $selectedClient->contact_name,
+                'email' => $selectedClient->email,
+                'phone' => $selectedClient->phone,
+                'taxId' => $selectedClient->tax_id,
+                'billingAddress' => $selectedClient->billing_address,
+                'creditTermsDays' => $selectedClient->credit_terms_days,
+                'notes' => $selectedClient->notes,
+                'status' => $selectedClient->status,
+                'updatedAt' => $selectedClient->updated_at?->toIso8601String(),
+                'sites' => $selectedClient->sites->map(fn (ServiceSite $site) => [
+                    'id' => $site->id,
+                    'code' => $site->code,
+                    'name' => $site->name,
+                    'city' => $site->city,
+                    'status' => $site->status,
+                    'addressLine1' => $site->address_line_1,
+                    'branch' => $site->branch === null ? null : [
+                        'name' => $site->branch->name,
+                        'code' => $site->branch->code,
+                    ],
+                ])->values(),
+                'appointments' => $selectedClient->appointments->map(fn (Appointment $appointment) => [
+                    'id' => $appointment->id,
+                    'number' => $appointment->appointment_number,
+                    'status' => $appointment->status,
+                    'serviceType' => $appointment->service_type,
+                    'scheduledStart' => $appointment->scheduled_start->toIso8601String(),
+                    'site' => $appointment->site->name,
+                    'technician' => $appointment->assignee?->name,
+                ])->values(),
+                'activity' => AuditEvent::query()
+                    ->where('organization_id', $organizationId)
+                    ->where(fn ($query) => $query
+                        ->where(fn ($query) => $query
+                            ->where('auditable_type', $selectedClient->getMorphClass())
+                            ->where('auditable_id', $selectedClient->id))
+                        ->orWhere(fn ($query) => $query
+                            ->where('auditable_type', (new ServiceSite)->getMorphClass())
+                            ->whereIn('auditable_id', $selectedClient->sites->pluck('id'))))
+                    ->with('actor:id,name')
+                    ->orderByDesc('occurred_at')
+                    ->limit(8)
+                    ->get()
+                    ->map(fn (AuditEvent $event) => [
+                        'id' => $event->id,
+                        'action' => $event->action,
+                        'actor' => $event->actor->name ?? 'System',
+                        'occurredAt' => $event->occurred_at?->toIso8601String(),
+                    ])->values(),
             ],
             'filters' => ['search' => $search, 'status' => $status, 'type' => $type],
             'permissions' => [

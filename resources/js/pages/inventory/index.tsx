@@ -92,19 +92,6 @@ type Location = {
     code: string;
     name: string;
 };
-type Movement = {
-    id: string;
-    type: string;
-    quantity: string;
-    unitCode: string;
-    occurredAt: string;
-    reason: string | null;
-    product: { sku: string; name: string };
-    lotNumber: string | null;
-    fromLocation: string | null;
-    toLocation: string | null;
-    actorName: string;
-};
 type Props = {
     products: {
         data: Product[];
@@ -116,7 +103,6 @@ type Props = {
             to: number | null;
         };
     };
-    recentMovements: Movement[];
     metrics: {
         activeProducts: number;
         expiredBatches: number;
@@ -733,7 +719,6 @@ function ReceiptDialog({
 
 export default function InventoryIndex({
     products,
-    recentMovements,
     metrics,
     filters,
     options,
@@ -1150,109 +1135,6 @@ export default function InventoryIndex({
                         )}
                     </CardContent>
                 </Card>
-                <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,.7fr)]">
-                    <Card className="gap-0 py-0 shadow-none">
-                        <CardHeader className="border-b py-4">
-                            <CardTitle>Recent stock movements</CardTitle>
-                            <CardDescription>
-                                Append-only ledger activity in permitted
-                                locations
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            {recentMovements.length ? (
-                                <div className="divide-y">
-                                    {recentMovements
-                                        .slice(0, 10)
-                                        .map((movement) => (
-                                            <div
-                                                key={movement.id}
-                                                className="grid gap-2 px-4 py-3 sm:grid-cols-[100px_1fr_130px_150px] sm:items-center"
-                                            >
-                                                <Badge
-                                                    variant="outline"
-                                                    className="w-fit capitalize"
-                                                >
-                                                    {movement.type}
-                                                </Badge>
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-medium">
-                                                        {movement.product.name}
-                                                    </p>
-                                                    <p className="truncate text-xs text-muted-foreground">
-                                                        {movement.product.sku} ·{' '}
-                                                        {movement.lotNumber ??
-                                                            'No lot'}{' '}
-                                                        · {movement.actorName}
-                                                    </p>
-                                                </div>
-                                                <p className="text-sm font-semibold tabular-nums">
-                                                    {Number(
-                                                        movement.quantity,
-                                                    ).toLocaleString(
-                                                        'en-IN',
-                                                    )}{' '}
-                                                    {movement.unitCode}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {new Intl.DateTimeFormat(
-                                                        'en-IN',
-                                                        {
-                                                            dateStyle: 'medium',
-                                                            timeStyle: 'short',
-                                                        },
-                                                    ).format(
-                                                        new Date(
-                                                            movement.occurredAt,
-                                                        ),
-                                                    )}
-                                                </p>
-                                            </div>
-                                        ))}
-                                </div>
-                            ) : (
-                                <div className="p-8 text-center text-sm text-muted-foreground">
-                                    No movements posted yet.
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                    <Card id="barcodes" className="scroll-mt-6 shadow-none">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <Barcode className="size-5 text-emerald-700" />{' '}
-                                Barcode controls
-                            </CardTitle>
-                            <CardDescription>
-                                Disposable tokens remain evidence after their
-                                physical sticker is destroyed.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3 text-sm">
-                            <div className="rounded-xl border bg-muted/30 p-3">
-                                <p className="font-medium">Single-use tokens</p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Duplicate scans and offline retries cannot
-                                    post consumption twice.
-                                </p>
-                            </div>
-                            <div className="rounded-xl border bg-muted/30 p-3">
-                                <p className="font-medium">
-                                    Permanent asset tags
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Equipment barcodes will track custody,
-                                    condition, maintenance, and calibration.
-                                </p>
-                            </div>
-                            {permissions.lookupBarcode && (
-                                <Button variant="outline" className="w-full">
-                                    <Barcode /> Scanner workspace next
-                                </Button>
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
                 {products.meta.lastPage > 1 && (
                     <div className="flex items-center justify-between">
                         <p className="text-xs text-muted-foreground">

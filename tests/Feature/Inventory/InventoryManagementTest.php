@@ -50,10 +50,18 @@ class InventoryManagementTest extends TestCase
                 ->where('products.data.0.totalQuantity', '5.2500')
                 ->where('products.data.0.batches.0.lotNumber', $batch->lot_number)
                 ->where('products.data.0.batches.0.quantity', '5.2500')
-                ->where('recentMovements.0.type', 'receipt')
                 ->where('metrics.expiringIn30Days', 1)
                 ->where('filters.search', 'Gel')
                 ->where('permissions.receive', true));
+
+        $this->actingAs($user)
+            ->get(route('inventory.movements.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('inventory/movements', false)
+                ->has('movements.data', 1)
+                ->where('movements.data.0.type', 'receipt')
+                ->where('movements.data.0.product.sku', $product->sku));
     }
 
     public function test_permissions_are_deny_by_default(): void
@@ -252,6 +260,45 @@ class InventoryManagementTest extends TestCase
         $this->actingAs($foreignOwner)
             ->getJson(route('inventory.barcodes.lookup', ['code' => $token->code]))
             ->assertNotFound();
+    }
+
+    public function test_barcode_registry_is_tenant_scoped_and_administrator_only(): void
+    {
+        [$owner, $organization] = $this->member('owner');
+        $product = $this->product($organization);
+        $token = BarcodeToken::create([
+            'organization_id' => $organization->id,
+            'product_id' => $product->id,
+            'code' => 'NPS-TOKEN-901',
+            'quantity' => '1',
+            'unit_code' => 'g',
+        ]);
+        $other = Organization::create(['name' => 'Other', 'slug' => 'barcode-other']);
+        $otherProduct = $this->product($other, ['sku' => 'OTHER-BARCODE']);
+        BarcodeToken::create([
+            'organization_id' => $other->id,
+            'product_id' => $otherProduct->id,
+            'code' => 'HIDDEN-TOKEN',
+            'quantity' => '1',
+            'unit_code' => 'g',
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('inventory.barcodes.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('inventory/barcodes', false)
+                ->has('tokens.data', 1)
+                ->where('tokens.data.0.id', $token->id));
+
+        [$storekeeper] = $this->member(
+            'inventory_storekeeper',
+            ['inventory.barcodes.lookup'],
+            'barcode-storekeeper',
+        );
+        $this->actingAs($storekeeper)
+            ->get(route('inventory.barcodes.index'))
+            ->assertForbidden();
     }
 
     /** @return array{User, Organization, Branch} */

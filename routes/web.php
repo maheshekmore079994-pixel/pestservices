@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\AccessRoleController;
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\BarcodeRegistryController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
@@ -8,6 +11,7 @@ use App\Http\Controllers\OrganizationSetupController;
 use App\Http\Controllers\PlannedModuleController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\ServiceSiteController;
+use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('clients/{client}/sites', [ServiceSiteController::class, 'store'])->name('clients.sites.store');
     Route::put('clients/{client}/sites/{site}', [ServiceSiteController::class, 'update'])->name('clients.sites.update');
     Route::patch('clients/{client}/sites/{site}/archive', [ServiceSiteController::class, 'archive'])->name('clients.sites.archive');
+    Route::get('service-sites', [ServiceSiteController::class, 'index'])->name('service-sites.index');
     Route::get('schedule', [AppointmentController::class, 'index'])->name('appointments.index');
     Route::post('schedule', [AppointmentController::class, 'store'])->name('appointments.store');
     Route::put('schedule/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
@@ -44,10 +49,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('inventory/locations', [InventoryController::class, 'storeLocation'])->name('inventory.locations.store');
     Route::post('inventory/receipts', [InventoryController::class, 'receive'])->name('inventory.receipts.store');
     Route::get('inventory/barcodes/lookup', [InventoryController::class, 'lookupBarcode'])->name('inventory.barcodes.lookup');
+    Route::get('inventory/movements', StockMovementController::class)->name('inventory.movements.index');
+    Route::get('inventory/barcodes', BarcodeRegistryController::class)->name('inventory.barcodes.index');
     Route::get('equipment', PlannedModuleController::class)->defaults('module', 'equipment')->name('equipment.index');
     Route::get('team', [TeamController::class, 'index'])->name('team.index');
     Route::post('team', [TeamController::class, 'store'])->name('team.store');
     Route::patch('team/{user}', [TeamController::class, 'update'])->name('team.update');
+    Route::get('roles', [AccessRoleController::class, 'index'])->name('roles.index');
+    Route::post('roles', [AccessRoleController::class, 'store'])->name('roles.store');
+    Route::patch('roles/{role}', [AccessRoleController::class, 'update'])->name('roles.update');
+    Route::patch('roles/{role}/archive', [AccessRoleController::class, 'archive'])->name('roles.archive');
+    Route::get('activity', ActivityController::class)->name('activity.index');
     Route::get('finance', PlannedModuleController::class)->defaults('module', 'finance')->name('finance.index');
     Route::get('reports', PlannedModuleController::class)->defaults('module', 'reports')->name('reports.index');
 });
