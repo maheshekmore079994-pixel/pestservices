@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Appointment;
+use App\Models\Branch;
 use App\Models\Client;
 use App\Models\Organization;
+use App\Models\ServiceSite;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -77,5 +80,75 @@ class DashboardTest extends TestCase
             ->patch(route('preferences.locale'), ['locale' => 'xx'])
             ->assertRedirect(route('dashboard'))
             ->assertSessionHasErrors('locale');
+    }
+
+    public function test_branch_staff_dashboard_excludes_other_branch_clients_and_visits(): void
+    {
+        $organization = Organization::create(['name' => 'Branch org', 'slug' => 'branch-org']);
+        $allowedBranch = Branch::create(['organization_id' => $organization->id, 'name' => 'Allowed', 'code' => 'ALLOWED']);
+        $hiddenBranch = Branch::create(['organization_id' => $organization->id, 'name' => 'Hidden', 'code' => 'HIDDEN']);
+        $user = User::factory()->create(['current_organization_id' => $organization->id]);
+        $organization->users()->attach($user->id, [
+            'role' => 'dispatcher',
+            'permissions' => json_encode(['clients.view', 'appointments.view'], JSON_THROW_ON_ERROR),
+            'status' => 'active',
+            'joined_at' => now(),
+        ]);
+        $allowedBranch->users()->attach($user->id, ['role' => 'dispatcher', 'permissions' => '[]']);
+
+        foreach ([[$allowedBranch, 'Visible'], [$hiddenBranch, 'Hidden']] as [$branch, $label]) {
+            $client = Client::create([
+                'organization_id' => $organization->id,
+                'code' => strtoupper($label),
+                'name' => $label.' Client',
+                'status' => 'active',
+            ]);
+            $site = ServiceSite::create([
+                'organization_id' => $organization->id,
+                'client_id' => $client->id,
+                'branch_id' => $branch->id,
+                'code' => strtoupper($label).'-SITE',
+                'name' => $label.' Site',
+                'address_line_1' => '1 Service Road',
+                'city' => 'Mumbai',
+                'status' => 'active',
+            ]);
+            Appointment::create([
+                'organization_id' => $organization->id,
+                'branch_id' => $branch->id,
+                'client_id' => $client->id,
+                'service_site_id' => $site->id,
+                'appointment_number' => strtoupper($label).'-APT',
+                'status' => 'scheduled',
+                'scheduled_start' => now()->addDay(),
+                'scheduled_end' => now()->addDay()->addHour(),
+                'timezone' => 'Asia/Kolkata',
+                'service_type' => 'General pest control',
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('metrics.activeClients', 1)
+                ->has('upcomingVisits', 1)
+                ->where('upcomingVisits.0.client', 'Visible Client'));
+    }
+
+    public function test_planned_module_routes_enforce_server_side_permissions(): void
+    {
+        $organization = Organization::create(['name' => 'Scoped modules', 'slug' => 'scoped-modules']);
+        $staff = User::factory()->create(['current_organization_id' => $organization->id]);
+        $organization->users()->attach($staff->id, [
+            'role' => 'dispatcher',
+            'permissions' => json_encode(['appointments.view'], JSON_THROW_ON_ERROR),
+            'status' => 'active',
+            'joined_at' => now(),
+        ]);
+
+        $this->actingAs($staff)->get(route('finance.index'))->assertForbidden();
+        $this->actingAs($staff)->get(route('equipment.index'))->assertForbidden();
+        $this->actingAs($staff)->get(route('reports.index'))->assertForbidden();
     }
 }

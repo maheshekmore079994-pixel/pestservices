@@ -101,6 +101,7 @@ class OrganizationAccess
         $row = DB::table('organization_user')
             ->where('organization_id', $organizationId)
             ->where('user_id', $user->id)
+            ->where('status', 'active')
             ->first(['role', 'permissions']);
 
         if ($row === null) {

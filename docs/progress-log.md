@@ -27,3 +27,62 @@ Next:
 - Equipment custody and permanent barcode lifecycle.
 - Visit allocation/reconciliation linking issued, consumed, returned, waste, and approved loss.
 - Versioned mobile API and installable offline technician PWA.
+
+## 2026-12-05 — admin access, staff management, and source alignment
+
+Completed:
+
+- Moved the Fortify authentication surface to `/admin/*`; `/admin/login` is now the staff login and `/login` is not exposed.
+- Added account-persisted language settings alongside appearance settings.
+- Added administrator-created staff accounts with role presets, branch scopes, activation state, optional password reset, and audit events; public registration and invitation flows remain disabled.
+- Added inactive membership enforcement to organization authorization and password authentication.
+- Reviewed the supplied pesticide checklist, job-slip register, signed-slip register, chemical stock sheet, and material sticker registers; documented canonical mappings, import gates, exceptions, and the aligned delivery order.
+- Added append-only equipment custody schema groundwork for the next equipment screen.
+
+Verification completed so far:
+
+- Full backend suite, PHP formatting, and static analysis: passed (107 tests, 566 assertions).
+- Frontend formatting, lint, and TypeScript: passed.
+- Production build: passed.
+- Runtime: `/admin/login` returns 200, `/login` returns 404, and `/` redirects to `/admin/login`.
+- Headless Chrome visual review: admin login, team desktop/mobile, and language mobile layouts passed; the interactive CUA host remains blocked by Windows desktop permissions.
+
+Next:
+
+- Finish the equipment asset/custody UI and permanent barcode workflow.
+- Add work-order/job-slip custody linked to appointments.
+- Add sticker-token import, issue, use, return/fault/loss reconciliation, and approval.
+- Run the complete verification stack and browser-check the admin login, language, and team flows.
+
+## 2026-12-06 — real catalogue seed, visible permissions, and operations analytics
+
+Completed in this run:
+
+- Added a local/test-only existing-system importer and seeded 29 real catalogue products plus 1,872 unique material sticker records from the supplied workbooks; one duplicate source row is reported and skipped.
+- Preserved workbook filename, sheet, row, legacy site/technician/return/fault details, and mapping status without inventing stock ledger balances or completed visits.
+- Added barcode-aware inventory search, imported package/register context, and per-product sticker counts.
+- Added administrator-editable action permissions on top of role presets, with branch scope, status, and permission changes retained in audit metadata.
+- Hardened staff deactivation, passkey login, shared multi-organization identities, last-administrator protection, and branch-scoped dashboard/team queries.
+- Reworked the private admin login into a responsive premium split layout with the Natu mascot, subtle scanner/entry animations, and reduced-motion support.
+- Added live dashboard service trend, monthly status distribution, completed/unassigned metrics, and a drill-down management attention queue.
+- Added server-side permission enforcement to equipment, finance, and reports placeholder routes; those modules remain visibly marked as planned rather than presented as completed.
+
+Data verification:
+
+- QA database now contains 32 products (3 demo + 29 imported) and 1,872 legacy sticker tokens.
+- 1,149 historical sticker rows are flagged for visit/client/site reconciliation before they can support ledger or completed-visit claims.
+
+Verification:
+
+- Backend: 115 tests, 615 assertions passed.
+- PHP formatting and static analysis: passed.
+- Frontend formatting/lint and TypeScript: passed.
+- Production build: passed.
+- Headless Chrome desktop/mobile review passed for the admin login, analytics dashboard, imported inventory, and staff permission matrix; no browser console errors were reported.
+
+Next:
+
+- Build the equipment asset register and custody workflow on the completed append-only schema.
+- Add the work-order/job-slip custody model and a staged alias-mapping review for real clients, sites, technicians, and service codes.
+- Implement sticker issue/use/return/fault/loss reconciliation and stock movement posting with approval.
+- Build finance ledgers and audit exports before enabling revenue, collections, profitability, or receivables charts.

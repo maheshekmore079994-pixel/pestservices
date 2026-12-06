@@ -1,12 +1,14 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowUpRight,
     CalendarClock,
+    ChartNoAxesCombined,
     CheckCircle2,
     CircleDotDashed,
     QrCode,
     ShieldCheck,
+    UserRoundCheck,
     UserPlus,
     UsersRound,
 } from 'lucide-react';
@@ -27,6 +29,23 @@ type DashboardMetrics = {
     visitsToday: number;
     inProgress: number;
     exceptions: number;
+    completedThisMonth: number;
+    unassignedNextSevenDays: number;
+};
+
+type VisitTrendPoint = {
+    date: string;
+    scheduled: number;
+    completed: number;
+};
+
+type StatusPoint = { status: string; count: number };
+type AttentionItem = {
+    key: string;
+    label: string;
+    count: number;
+    href: string;
+    tone: 'critical' | 'warning' | 'review';
 };
 
 type UpcomingVisit = {
@@ -43,6 +62,9 @@ type UpcomingVisit = {
 
 type DashboardProps = {
     metrics: DashboardMetrics;
+    visitTrend: VisitTrendPoint[];
+    statusBreakdown: StatusPoint[];
+    attention: AttentionItem[];
     upcomingVisits: UpcomingVisit[];
     hasOrganization: boolean;
 };
@@ -62,11 +84,13 @@ const statusTone: Record<string, string> = {
 
 export default function Dashboard({
     metrics,
+    visitTrend,
+    statusBreakdown,
+    attention,
     upcomingVisits,
     hasOrganization,
 }: DashboardProps) {
     const { locale, t } = useTranslation();
-    const { supportedLocales } = usePage().props;
     const dateLocale =
         locale === 'hi' ? 'hi-IN' : locale === 'mr' ? 'mr-IN' : 'en-IN';
 
@@ -95,7 +119,27 @@ export default function Dashboard({
             icon: AlertTriangle,
             tone: 'text-amber-700 bg-amber-50 dark:bg-amber-950 dark:text-amber-300',
         },
+        {
+            label: 'Completed this month',
+            value: metrics.completedThisMonth,
+            icon: CheckCircle2,
+            tone: 'text-lime-700 bg-lime-50 dark:bg-lime-950 dark:text-lime-300',
+        },
+        {
+            label: 'Unassigned next 7 days',
+            value: metrics.unassignedNextSevenDays,
+            icon: UserRoundCheck,
+            tone: 'text-rose-700 bg-rose-50 dark:bg-rose-950 dark:text-rose-300',
+        },
     ];
+    const trendMaximum = Math.max(
+        1,
+        ...visitTrend.map((point) => point.scheduled),
+    );
+    const statusTotal = statusBreakdown.reduce(
+        (total, point) => total + point.count,
+        0,
+    );
 
     return (
         <>
@@ -130,12 +174,12 @@ export default function Dashboard({
                         <img
                             src="/brand/natu-mascot.png"
                             alt="Natu, the Nature Pest Services mascot"
-                            className="hidden h-40 w-40 object-contain drop-shadow-2xl sm:block md:h-48 md:w-48"
+                            className="premium-float hidden h-40 w-40 object-contain drop-shadow-2xl sm:block md:h-48 md:w-48"
                         />
                     </div>
                 </section>
 
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
                     {metricCards.map(({ label, value, icon: Icon, tone }) => (
                         <Card key={label} className="gap-2 py-4 shadow-none">
                             <CardContent className="flex items-center gap-3 px-4">
@@ -155,6 +199,117 @@ export default function Dashboard({
                             </CardContent>
                         </Card>
                     ))}
+                </div>
+
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,.7fr)]">
+                    <Card className="shadow-none">
+                        <CardHeader className="flex flex-row items-start justify-between">
+                            <div>
+                                <CardTitle className="flex items-center gap-2">
+                                    <ChartNoAxesCombined className="size-5 text-emerald-700" />
+                                    Seven-day service pulse
+                                </CardTitle>
+                                <CardDescription>
+                                    Scheduled versus completed visits from live
+                                    appointment data
+                                </CardDescription>
+                            </div>
+                            <div className="flex gap-3 text-[11px] text-muted-foreground">
+                                <span className="flex items-center gap-1">
+                                    <span className="size-2 rounded-full bg-emerald-200" />{' '}
+                                    Scheduled
+                                </span>
+                                <span className="flex items-center gap-1">
+                                    <span className="size-2 rounded-full bg-emerald-700" />{' '}
+                                    Completed
+                                </span>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="grid h-52 grid-cols-7 items-end gap-2 border-b pb-2 sm:gap-4">
+                                {visitTrend.map((point) => (
+                                    <div
+                                        key={point.date}
+                                        className="flex h-full min-w-0 flex-col justify-end gap-2"
+                                    >
+                                        <div className="relative mx-auto flex h-36 w-full max-w-10 items-end overflow-hidden rounded-t-lg bg-muted">
+                                            <div
+                                                className="chart-rise absolute inset-x-0 bottom-0 bg-emerald-200 dark:bg-emerald-900"
+                                                style={{
+                                                    height: `${(point.scheduled / trendMaximum) * 100}%`,
+                                                }}
+                                            />
+                                            <div
+                                                className="chart-rise absolute inset-x-1 bottom-0 rounded-t bg-emerald-700"
+                                                style={{
+                                                    height: `${(point.completed / trendMaximum) * 100}%`,
+                                                }}
+                                            />
+                                        </div>
+                                        <div className="text-center">
+                                            <p className="text-xs font-semibold tabular-nums">
+                                                {point.completed}/
+                                                {point.scheduled}
+                                            </p>
+                                            <p className="truncate text-[10px] text-muted-foreground">
+                                                {new Intl.DateTimeFormat(
+                                                    dateLocale,
+                                                    { weekday: 'short' },
+                                                ).format(
+                                                    new Date(
+                                                        `${point.date}T00:00:00`,
+                                                    ),
+                                                )}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="shadow-none">
+                        <CardHeader>
+                            <CardTitle>Monthly visit status</CardTitle>
+                            <CardDescription>
+                                {statusTotal} appointments this month
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            {statusBreakdown.length === 0 ? (
+                                <p className="py-8 text-center text-sm text-muted-foreground">
+                                    No appointments this month.
+                                </p>
+                            ) : (
+                                statusBreakdown.map((point) => (
+                                    <div
+                                        key={point.status}
+                                        className="space-y-1.5"
+                                    >
+                                        <div className="flex justify-between gap-3 text-xs">
+                                            <span className="capitalize">
+                                                {point.status.replaceAll(
+                                                    '_',
+                                                    ' ',
+                                                )}
+                                            </span>
+                                            <span className="font-semibold tabular-nums">
+                                                {point.count}
+                                            </span>
+                                        </div>
+                                        <div className="h-2 overflow-hidden rounded-full bg-muted">
+                                            <div
+                                                className="chart-rise h-full rounded-full bg-emerald-600"
+                                                style={{
+                                                    width: `${statusTotal === 0 ? 0 : (point.count / statusTotal) * 100}%`,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </CardContent>
+                    </Card>
                 </div>
 
                 <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.75fr)]">
@@ -291,29 +446,44 @@ export default function Dashboard({
                             </CardHeader>
                         </Card>
 
-                        <div
-                            className="flex flex-wrap gap-1 rounded-xl border bg-card p-1.5"
-                            aria-label="Language"
-                        >
-                            {Object.entries(supportedLocales).map(
-                                ([code, label]) => (
-                                    <button
-                                        key={code}
-                                        type="button"
-                                        onClick={() =>
-                                            router.patch(
-                                                '/preferences/locale',
-                                                { locale: code },
-                                                { preserveScroll: true },
-                                            )
-                                        }
-                                        className={`min-h-9 flex-1 rounded-lg px-3 text-xs font-medium transition-colors ${locale === code ? 'bg-emerald-700 text-white' : 'text-muted-foreground hover:bg-muted'}`}
-                                    >
-                                        {label}
-                                    </button>
-                                ),
-                            )}
-                        </div>
+                        <Card className="shadow-none">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <AlertTriangle className="size-5 text-amber-600" />{' '}
+                                    Management attention
+                                </CardTitle>
+                                <CardDescription>
+                                    Exceptions requiring an office decision
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                {attention.length === 0 ? (
+                                    <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+                                        <CheckCircle2 className="size-4" /> No
+                                        active exceptions
+                                    </div>
+                                ) : (
+                                    attention.map((item) => (
+                                        <Link
+                                            key={item.key}
+                                            href={item.href}
+                                            className="flex min-h-11 items-center justify-between rounded-xl border px-3 py-2 text-sm transition-colors hover:bg-muted"
+                                        >
+                                            <span>{item.label}</span>
+                                            <Badge
+                                                variant={
+                                                    item.tone === 'critical'
+                                                        ? 'destructive'
+                                                        : 'secondary'
+                                                }
+                                            >
+                                                {item.count}
+                                            </Badge>
+                                        </Link>
+                                    ))
+                                )}
+                            </CardContent>
+                        </Card>
                     </div>
                 </div>
             </div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class LocaleController extends Controller
 {
@@ -16,6 +17,11 @@ class LocaleController extends Controller
         ]);
 
         $request->user()->update(['locale' => $validated['locale']]);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Language preference saved.',
+        ]);
 
         return back();
     }

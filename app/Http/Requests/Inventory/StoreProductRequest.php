@@ -29,7 +29,7 @@ class StoreProductRequest extends OrganizationFormRequest
             'sku' => ['required', 'string', 'max:64', Rule::unique('products')->where('organization_id', $this->organizationId())],
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::in(['chemical', 'consumable', 'material'])],
-            'base_unit' => ['required', Rule::in(['ml', 'l', 'g', 'kg', 'unit', 'piece', 'tablet', 'sachet'])],
+            'base_unit' => ['required', Rule::in(['ml', 'l', 'g', 'kg', 'unit', 'piece', 'tablet', 'sachet', 'box'])],
             'requires_batch' => ['required', 'boolean'],
             'requires_expiry' => ['required', 'boolean', 'declined_if:requires_batch,false'],
             'status' => ['required', Rule::in(['active', 'inactive', 'recalled'])],

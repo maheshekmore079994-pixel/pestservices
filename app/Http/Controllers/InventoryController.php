@@ -67,12 +67,14 @@ class InventoryController extends Controller
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('sku', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%")
-                ->orWhereHas('batches', fn ($query) => $query->where('lot_number', 'like', "%{$search}%"))))
+                ->orWhereHas('batches', fn ($query) => $query->where('lot_number', 'like', "%{$search}%"))
+                ->orWhereHas('barcodeTokens', fn ($query) => $query->where('code', 'like', "%{$search}%"))))
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($expiry === 'expired', fn ($query) => $query->whereHas('batches', fn ($query) => $query->whereDate('expires_on', '<', today())))
             ->when($expiry === 'expiring_30', fn ($query) => $query->whereHas('batches', fn ($query) => $query->whereBetween('expires_on', [today(), today()->addDays(30)])))
             ->when($expiry === 'expiring_90', fn ($query) => $query->whereHas('batches', fn ($query) => $query->whereBetween('expires_on', [today(), today()->addDays(90)])))
             ->when($expiry === 'missing', fn ($query) => $query->where('requires_expiry', true)->whereHas('batches', fn ($query) => $query->whereNull('expires_on')))
+            ->withCount('barcodeTokens')
             ->with(['batches' => fn ($query) => $query->orderByRaw('expires_on is null, expires_on')->orderBy('lot_number')])
             ->orderBy('name')
             ->orderBy('id')
@@ -100,6 +102,8 @@ class InventoryController extends Controller
                 'requiresBatch' => $product->requires_batch,
                 'requiresExpiry' => $product->requires_expiry,
                 'status' => $product->status,
+                'tokenCount' => $product->barcode_tokens_count,
+                'legacyChecklist' => data_get($product->metadata, 'legacy_checklist'),
                 'totalQuantity' => $this->sumQuantities($productBalances->pluck('quantity')->all()),
                 'batches' => $product->batches->filter(function ($batch) use ($productBalances): bool {
                     return $productBalances->contains('product_batch_id', $batch->id);
@@ -166,12 +170,13 @@ class InventoryController extends Controller
                 'expiredBatches' => $this->scopedBatchCount($organizationId, $scopedLocationIds, fn ($query) => $query->whereDate('product_batches.expires_on', '<', today())),
                 'expiringIn30Days' => $this->scopedBatchCount($organizationId, $scopedLocationIds, fn ($query) => $query->whereBetween('product_batches.expires_on', [today(), today()->addDays(30)])),
                 'quarantinedBatches' => $this->scopedBatchCount($organizationId, $scopedLocationIds, fn ($query) => $query->where('product_batches.status', 'quarantined')),
+                'barcodeTokens' => BarcodeToken::query()->where('organization_id', $organizationId)->count(),
             ],
             'filters' => ['search' => $search, 'status' => $status, 'expiry' => $expiry, 'locationId' => $locationId],
             'options' => [
                 'locations' => $locations->map(fn (StockLocation $location) => ['id' => $location->id, 'branchId' => $location->branch_id, 'type' => $location->type, 'code' => $location->code, 'name' => $location->name])->values(),
                 'branches' => $branches->map(fn ($branch) => ['id' => $branch->id, 'name' => $branch->name, 'code' => $branch->code])->values(),
-                'units' => ['ml', 'l', 'g', 'kg', 'unit', 'piece', 'tablet', 'sachet'],
+                'units' => ['ml', 'l', 'g', 'kg', 'unit', 'piece', 'tablet', 'sachet', 'box'],
             ],
             'permissions' => [
                 'createProduct' => $access->allows($user, 'inventory.products.create'),

@@ -2,10 +2,14 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -17,6 +21,8 @@ class AuthenticationTest extends TestCase
         $response = $this->get(route('login'));
 
         $response->assertOk();
+        $this->assertSame('/admin/login', route('login', absolute: false));
+        $this->get('/login')->assertNotFound();
     }
 
     public function test_users_can_authenticate_using_the_login_screen()
@@ -88,5 +94,22 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertTooManyRequests();
+    }
+
+    public function test_inactive_staff_are_rejected_by_passkey_authorization(): void
+    {
+        $organization = Organization::create(['name' => 'Inactive org', 'slug' => 'inactive-org']);
+        $user = User::factory()->create(['current_organization_id' => $organization->id]);
+        $organization->users()->attach($user->id, [
+            'role' => 'technician',
+            'permissions' => '[]',
+            'status' => 'inactive',
+            'joined_at' => now(),
+            'deactivated_at' => now(),
+        ]);
+        $passkey = new Passkey;
+        $passkey->setRelation('user', $user);
+
+        $this->assertFalse(Passkeys::allowsLogin(Request::create('/admin/login', 'POST'), $passkey));
     }
 }

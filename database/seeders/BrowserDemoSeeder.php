@@ -169,5 +169,7 @@ class BrowserDemoSeeder extends Seeder
                 'reason' => 'Opening balance for visual demonstration',
             ]);
         }
+
+        $this->call(ExistingSystemSeeder::class);
     }
 }

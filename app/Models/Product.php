@@ -29,4 +29,10 @@ class Product extends Model
     {
         return $this->hasMany(ProductBatch::class);
     }
+
+    /** @return HasMany<BarcodeToken, $this> */
+    public function barcodeTokens(): HasMany
+    {
+        return $this->hasMany(BarcodeToken::class);
+    }
 }

@@ -5,14 +5,20 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\OrganizationSetupController;
+use App\Http\Controllers\PlannedModuleController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\ServiceSiteController;
+use App\Http\Controllers\TeamController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn (Request $request) => $request->user() === null
     ? to_route('login')
     : to_route('dashboard'))->name('home');
+
+Route::get('/admin', fn (Request $request) => $request->user() === null
+    ? to_route('login')
+    : to_route('dashboard'))->name('admin.entry');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -38,18 +44,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('inventory/locations', [InventoryController::class, 'storeLocation'])->name('inventory.locations.store');
     Route::post('inventory/receipts', [InventoryController::class, 'receive'])->name('inventory.receipts.store');
     Route::get('inventory/barcodes/lookup', [InventoryController::class, 'lookupBarcode'])->name('inventory.barcodes.lookup');
-    Route::inertia('equipment', 'module', [
-        'module' => ['key' => 'equipment', 'title' => 'Equipment', 'description' => 'Permanent asset tags, custody, condition, maintenance, and calibration.'],
-    ])->name('equipment.index');
-    Route::inertia('team', 'module', [
-        'module' => ['key' => 'team', 'title' => 'Team', 'description' => 'Employees, roles, branch scopes, licences, training, and availability.'],
-    ])->name('team.index');
-    Route::inertia('finance', 'module', [
-        'module' => ['key' => 'finance', 'title' => 'Finance', 'description' => 'Invoices, receipts, payments, expenses, settlements, and approvals.'],
-    ])->name('finance.index');
-    Route::inertia('reports', 'module', [
-        'module' => ['key' => 'reports', 'title' => 'Reports & audit', 'description' => 'Traceability, variance, expiry, profitability, receivables, and evidence exports.'],
-    ])->name('reports.index');
+    Route::get('equipment', PlannedModuleController::class)->defaults('module', 'equipment')->name('equipment.index');
+    Route::get('team', [TeamController::class, 'index'])->name('team.index');
+    Route::post('team', [TeamController::class, 'store'])->name('team.store');
+    Route::patch('team/{user}', [TeamController::class, 'update'])->name('team.update');
+    Route::get('finance', PlannedModuleController::class)->defaults('module', 'finance')->name('finance.index');
+    Route::get('reports', PlannedModuleController::class)->defaults('module', 'reports')->name('reports.index');
 });
 
 require __DIR__.'/settings.php';

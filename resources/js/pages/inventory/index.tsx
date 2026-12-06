@@ -70,6 +70,13 @@ type Product = {
     requiresBatch: boolean;
     requiresExpiry: boolean;
     status: string;
+    tokenCount: number;
+    legacyChecklist: {
+        package?: string | null;
+        recorded_total?: string | null;
+        code_summary?: string | null;
+        checklist_date?: string | null;
+    } | null;
     totalQuantity: string;
     batches: Batch[];
     locationBalances: {
@@ -115,6 +122,7 @@ type Props = {
         expiredBatches: number;
         expiringIn30Days: number;
         quarantinedBatches: number;
+        barcodeTokens: number;
     };
     filters: {
         search?: string;
@@ -779,6 +787,12 @@ export default function InventoryIndex({
             label: 'Quarantined',
             tone: 'text-violet-700 bg-violet-50',
         },
+        {
+            icon: Barcode,
+            value: metrics.barcodeTokens,
+            label: 'Sticker records',
+            tone: 'text-sky-700 bg-sky-50',
+        },
     ];
     return (
         <>
@@ -828,7 +842,7 @@ export default function InventoryIndex({
                         )}
                     </div>
                 </section>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                     {metricCards.map(
                         ({ icon: MetricIcon, value, label, tone }) => {
                             return (
@@ -879,7 +893,7 @@ export default function InventoryIndex({
                                             setSearch(event.target.value)
                                         }
                                         className="pl-9"
-                                        placeholder="SKU, product, lot…"
+                                        placeholder="SKU, product, lot, barcode..."
                                     />
                                 </div>
                                 <Select
@@ -998,6 +1012,42 @@ export default function InventoryIndex({
                                                     ? 'Expiry required'
                                                     : 'No expiry'}
                                             </p>
+                                            {(product.legacyChecklist ||
+                                                product.tokenCount > 0) && (
+                                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                                    {product.tokenCount > 0 && (
+                                                        <Badge variant="secondary">
+                                                            <Barcode className="size-3" />
+                                                            {product.tokenCount.toLocaleString(
+                                                                'en-IN',
+                                                            )}{' '}
+                                                            stickers
+                                                        </Badge>
+                                                    )}
+                                                    {product.legacyChecklist
+                                                        ?.package && (
+                                                        <Badge variant="outline">
+                                                            Pack{' '}
+                                                            {
+                                                                product
+                                                                    .legacyChecklist
+                                                                    .package
+                                                            }
+                                                        </Badge>
+                                                    )}
+                                                    {product.legacyChecklist
+                                                        ?.recorded_total && (
+                                                        <Badge variant="outline">
+                                                            Register:{' '}
+                                                            {
+                                                                product
+                                                                    .legacyChecklist
+                                                                    .recorded_total
+                                                            }
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                         <div>
                                             <p className="text-lg font-semibold tabular-nums">

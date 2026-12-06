@@ -141,3 +141,94 @@
         @apply bg-background text-foreground;
     }
 }
+
+@keyframes premium-float {
+    0%,
+    100% {
+        transform: translateY(0) rotate(-0.5deg);
+    }
+    50% {
+        transform: translateY(-9px) rotate(0.5deg);
+    }
+}
+
+@keyframes scanner-sweep {
+    0%,
+    100% {
+        transform: translateY(-34px);
+        opacity: 0;
+    }
+    18%,
+    82% {
+        opacity: 0.9;
+    }
+    50% {
+        transform: translateY(175px);
+        opacity: 0.65;
+    }
+}
+
+@keyframes panel-enter {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes chart-rise {
+    from {
+        opacity: 0.35;
+        transform: scaleY(0);
+    }
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
+.premium-float {
+    animation: premium-float 5.5s ease-in-out infinite;
+}
+.scanner-beam {
+    animation: scanner-sweep 4.8s ease-in-out infinite;
+}
+.auth-panel-enter {
+    animation: panel-enter 0.55s ease-out both;
+}
+.chart-rise {
+    transform-origin: bottom;
+    animation: chart-rise 0.65s ease-out both;
+}
+.auth-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    pointer-events: none;
+}
+.auth-orb-one {
+    width: 28rem;
+    height: 28rem;
+    top: -12rem;
+    left: -8rem;
+    background: rgb(132 204 22 / 0.13);
+}
+.auth-orb-two {
+    width: 30rem;
+    height: 30rem;
+    right: 30%;
+    bottom: -18rem;
+    background: rgb(20 184 166 / 0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .premium-float,
+    .scanner-beam,
+    .auth-panel-enter,
+    .chart-rise {
+        animation: none !important;
+    }
+}
