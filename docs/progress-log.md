@@ -112,3 +112,32 @@ Next:
 - Restore the browser access host and visually inspect the client detail sheet, service-site workspace, role matrix, activity evidence sheet, movement ledger, and barcode registry at desktop and mobile widths.
 - Build the staged client/site/technician/service alias-mapping review before importing job-slip and signed-slip history.
 - Continue with equipment custody, work-order/job-slip custody, and visit issue/use/return/waste/loss reconciliation.
+
+## 2026-12-07 — equipment register, custody, and maintenance evidence
+
+Completed in this run:
+
+- Replaced the equipment placeholder with a responsive asset register, scanner-friendly permanent tag search, branch/status/condition/attention filters, server pagination, detail sheet, and exception metrics.
+- Added permanent asset registration and audited static-detail editing while making asset code and custody projections immutable outside the domain transition action.
+- Added idempotent assignment, transfer, return, maintenance start/completion, missing report, and recovery transitions with server-derived source custody and strict state rules.
+- Added append-only maintenance, inspection, repair, and calibration evidence with provider, reference, condition, performed time, and next-due details.
+- Added administrator-only linked correction of the latest eligible custody event; originals remain visible and maintenance completion requires a compensating service workflow instead of reversal.
+- Added organization/branch-scoped equipment lookup and reference validation for assets, locations, staff, actors, and correction targets.
+- Added authorization inside the reusable registration/transition command boundary, two-person correction approval, stable retry evidence, and explicit rejection of duplicate registration commands and unsafe legacy projection restoration.
+- Added three realistic local QA assets covering available, technician-assigned, and maintenance-attention states.
+
+Verification:
+
+- Backend: 141 tests, 829 assertions passed.
+- Equipment-specific hostile tests cover HTTP/action replay, changed retries, duplicate registration, direct projection mutation, unsafe condition release, illegal/wrong-branch custody, hidden-branch mutation, missing/recovery, maintenance evidence linkage and immutability, two-person corrections, command permissions, cost/staff-data masking, and barcode lookup scope.
+- PHP formatting and static analysis: passed.
+- Frontend formatting/lint, TypeScript, and production build: passed.
+- Authenticated runtime: `/equipment` returns HTTP 200 with all three seeded QA assets.
+- Interactive screenshots remain pending because the Windows browser host returns access denied before a browser surface is available.
+
+Next:
+
+- Add maintenance certificate/attachment hashing and storage before claiming complete calibration-document evidence.
+- Reconcile any legacy equipment without a branch before making branch ownership non-null, and enforce database-level ledger immutability/tenant constraints before production audit certification.
+- Build work-order and job-slip custody linked to appointments and technicians.
+- Build visit material allocation and issue/use/return/waste/loss reconciliation on the stock and barcode ledgers.

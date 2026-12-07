@@ -170,6 +170,7 @@ class BrowserDemoSeeder extends Seeder
             ]);
         }
 
+        $this->call(EquipmentDemoSeeder::class);
         $this->call(ExistingSystemSeeder::class);
     }
 }

@@ -121,8 +121,11 @@ class HandleInertiaRequests extends Middleware
                 ],
                 'equipment' => [
                     'create' => $can('equipment.create'),
+                    'update' => $can('equipment.update'),
                     'assign' => $can('equipment.assign'),
                     'maintain' => $can('equipment.maintain'),
+                    'viewCost' => $can('equipment.cost.view'),
+                    'correct' => $can('equipment.correct') && $user !== null && $access->isOrganizationAdministrator($user),
                 ],
                 'team' => [
                     'create' => $can('team.create'),

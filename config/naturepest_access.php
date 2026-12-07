@@ -22,8 +22,11 @@ $permissions = [
     'inventory.barcodes.lookup' => 'Look up barcode evidence',
     'equipment.view' => 'View equipment',
     'equipment.create' => 'Create equipment assets',
+    'equipment.update' => 'Update equipment asset details',
     'equipment.assign' => 'Assign equipment custody',
     'equipment.maintain' => 'Record equipment maintenance',
+    'equipment.cost.view' => 'View equipment service costs',
+    'equipment.correct' => 'Correct the latest equipment custody event',
     'team.view' => 'View staff',
     'team.create' => 'Create staff accounts',
     'team.roles.manage' => 'Manage staff roles and branch access',
@@ -41,7 +44,7 @@ return [
     'roles' => [
         'organization_admin' => ['label' => 'Administrator', 'permissions' => ['*']],
         'branch_manager' => ['label' => 'Branch manager', 'permissions' => array_values(array_diff(array_keys($permissions), [
-            'team.create', 'team.roles.manage', 'activity.view',
+            'team.create', 'team.roles.manage', 'activity.view', 'equipment.correct',
         ]))],
         'dispatcher' => ['label' => 'Dispatcher', 'permissions' => [
             'clients.view', 'appointments.view', 'appointments.create', 'appointments.update',
@@ -51,7 +54,8 @@ return [
             'inventory.view', 'inventory.products.create', 'inventory.products.update',
             'inventory.locations.create', 'inventory.receive', 'inventory.cost.view',
             'inventory.barcodes.lookup', 'equipment.view', 'equipment.create',
-            'equipment.assign', 'equipment.maintain', 'reports.view',
+            'equipment.update', 'equipment.assign', 'equipment.maintain',
+            'equipment.cost.view', 'reports.view',
         ]],
         'technician' => ['label' => 'Technician', 'permissions' => [
             'appointments.view', 'appointments.dispatch', 'inventory.barcodes.lookup', 'equipment.view',

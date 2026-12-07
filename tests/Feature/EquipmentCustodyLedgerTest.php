@@ -32,6 +32,10 @@ class EquipmentCustodyLedgerTest extends TestCase
             'status' => 'active',
             'joined_at' => now(),
         ]);
+        $branch->users()->attach($actor->id, [
+            'role' => 'inventory_storekeeper',
+            'permissions' => '[]',
+        ]);
         $location = StockLocation::create([
             'organization_id' => $organization->id,
             'branch_id' => $branch->id,

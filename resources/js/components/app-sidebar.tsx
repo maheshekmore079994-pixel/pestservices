@@ -125,8 +125,8 @@ export function AppSidebar() {
             items: [
                 { title: 'Asset register', href: '/equipment', icon: Wrench },
                 {
-                    title: 'Custody & maintenance',
-                    href: '/equipment#custody',
+                    title: 'Maintenance attention',
+                    href: '/equipment?attention=due',
                     icon: ClipboardList,
                 },
             ],
