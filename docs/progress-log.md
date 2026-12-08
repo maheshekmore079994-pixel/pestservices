@@ -141,3 +141,32 @@ Next:
 - Reconcile any legacy equipment without a branch before making branch ownership non-null, and enforce database-level ledger immutability/tenant constraints before production audit certification.
 - Build work-order and job-slip custody linked to appointments and technicians.
 - Build visit material allocation and issue/use/return/waste/loss reconciliation on the stock and barcode ledgers.
+
+## 2026-12-08 - work orders and physical slip custody
+
+Completed in this run:
+
+- Added a dedicated work-order workspace linked to appointments, clients, sites, branches, and assigned technicians, with server pagination, filters, exception metrics, responsive queue, and evidence detail timelines.
+- Added frozen appointment revisions with a canonical snapshot hash and append-only, idempotent lifecycle evidence for prepare, issue, start, submit, custody reconciliation, and draft cancellation.
+- Added permanent single-use job-slip and signed-slip identities with append-only registration, issue, return, loss, and recovery custody events.
+- Required exactly one matching available paper for each physical/hybrid document type, transferred custody to the active assigned technician, and blocked reconciliation until every required paper is returned or recovered.
+- Disabled generic appointment completion until the separate visit-evidence and material-reconciliation workflow exists; submitted or custody-reconciled work orders do not claim visit completion.
+- Added granular work-order/document permissions, technician assigned-only data scope, branch-scoped options and metrics, server-side action authorization, replay fingerprints, audit events, and reusable cancelled-draft revisions.
+- Recorded the scheduling/work-order/document boundary in ADR 0004 and added reusable findings to the learning log.
+- Added local QA seed data for one issued physical work order with `DEMO-JS-001` and one draft digital work order.
+
+Verification:
+
+- Backend: 155 tests, 907 assertions passed, including stale snapshot, removed technician branch, changed replay, cross-branch document, guessed cross-organization routes, cross-permission, assigned-only scope, immutable evidence, single-use recovery, and generic-completion tests.
+- PHP formatting and static analysis: passed.
+- Frontend formatting/lint, TypeScript, Wayfinder generation, and production build: passed.
+- Clean QA migration and BrowserDemo seed: passed; 29 legacy products and 1,872 sticker tokens remain aligned without inventing movement or visit history.
+- Authenticated runtime: `/work-orders` returns HTTP 200 with two seeded orders, one active custody item, and `DEMO-JS-001` linked to the physical work order.
+- Headless Chrome desktop and 390px mobile rendering passed with no horizontal overflow or alert errors; primary actions, filters, search, and the mobile sidebar trigger have 44px touch targets.
+- The interactive Windows browser host still returns access denied (`0x80070005`); headless rendered QA supplied the visual verification instead.
+
+Next:
+
+- Build the visit execution record: checklist/findings, pest/method/area evidence, customer acknowledgement, attachments with hashes, supervisor review, and versioned completion corrections.
+- Link visit material allocation to the stock/barcode ledgers and enforce `issued = consumed + returned + waste/damage + approved loss` before visit completion.
+- Add the staged job-slip/signed-slip import mapping review for legacy client, site, technician, and service aliases; never post ambiguous spreadsheet rows directly to live evidence.

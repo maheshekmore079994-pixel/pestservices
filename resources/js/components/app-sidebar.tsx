@@ -76,6 +76,15 @@ export function AppSidebar() {
                     href: '/schedule?status=in_progress',
                     icon: PackageSearch,
                 },
+                ...(modules.workOrders
+                    ? [
+                          {
+                              title: 'Work orders & slips',
+                              href: '/work-orders',
+                              icon: ClipboardList,
+                          },
+                      ]
+                    : []),
             ],
         });
     if (modules.inventory)

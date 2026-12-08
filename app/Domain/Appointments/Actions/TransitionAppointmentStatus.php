@@ -17,7 +17,7 @@ class TransitionAppointmentStatus
         'dispatched' => ['scheduled', 'en_route', 'cancelled'],
         'en_route' => ['arrived', 'cancelled'],
         'arrived' => ['in_progress', 'cancelled'],
-        'in_progress' => ['completed', 'cancelled'],
+        'in_progress' => ['cancelled'],
         'completed' => [],
         'cancelled' => [],
     ];

@@ -74,6 +74,7 @@ class HandleInertiaRequests extends Middleware
         $modulePermissions = [
             'clients' => 'clients.view',
             'appointments' => 'appointments.view',
+            'workOrders' => 'work_orders.view',
             'inventory' => 'inventory.view',
             'equipment' => 'equipment.view',
             'team' => 'team.view',
@@ -126,6 +127,14 @@ class HandleInertiaRequests extends Middleware
                     'maintain' => $can('equipment.maintain'),
                     'viewCost' => $can('equipment.cost.view'),
                     'correct' => $can('equipment.correct') && $user !== null && $access->isOrganizationAdministrator($user),
+                ],
+                'workOrders' => [
+                    'create' => $can('work_orders.create'),
+                    'issue' => $can('work_orders.issue'),
+                    'execute' => $can('work_orders.execute.assigned'),
+                    'reconcile' => $can('work_orders.reconcile'),
+                    'registerDocument' => $can('job_documents.register'),
+                    'returnDocument' => $can('job_documents.return'),
                 ],
                 'team' => [
                     'create' => $can('team.create'),

@@ -18,6 +18,7 @@ declare module '@inertiajs/core' {
                     | 'dashboard'
                     | 'clients'
                     | 'appointments'
+                    | 'workOrders'
                     | 'inventory'
                     | 'equipment'
                     | 'team'

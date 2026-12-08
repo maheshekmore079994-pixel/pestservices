@@ -14,6 +14,7 @@ use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\ServiceSiteController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\WorkOrderController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -44,6 +45,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('schedule/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
     Route::patch('schedule/{appointment}/status', [AppointmentController::class, 'status'])->name('appointments.status');
     Route::patch('schedule/{appointment}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
+    Route::get('work-orders', [WorkOrderController::class, 'index'])->name('work-orders.index');
+    Route::post('work-orders', [WorkOrderController::class, 'store'])->name('work-orders.store');
+    Route::post('work-orders/{workOrder}/transitions', [WorkOrderController::class, 'transition'])->name('work-orders.transitions.store');
+    Route::post('job-documents', [WorkOrderController::class, 'storeDocument'])->name('job-documents.store');
+    Route::post('job-documents/{document}/transitions', [WorkOrderController::class, 'transitionDocument'])->name('job-documents.transitions.store');
     Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('inventory/products', [InventoryController::class, 'storeProduct'])->name('inventory.products.store');
     Route::put('inventory/products/{product}', [InventoryController::class, 'updateProduct'])->name('inventory.products.update');

@@ -134,6 +134,9 @@ class AppointmentController extends Controller
     public function update(UpdateAppointmentRequest $request, string $appointment, RecordAuditEvent $audit): RedirectResponse
     {
         $record = $this->findScoped($request, $appointment);
+        if ($record->workOrders()->where('status', '!=', 'cancelled')->exists()) {
+            throw new ConflictHttpException('Cancel the active work order before changing its frozen appointment.');
+        }
         if (! in_array($record->status, ['scheduled', 'dispatched'], true)) {
             throw new ConflictHttpException('An appointment cannot be edited after field work has started.');
         }
@@ -160,6 +163,9 @@ class AppointmentController extends Controller
     public function cancel(CancelAppointmentRequest $request, string $appointment, TransitionAppointmentStatus $transition): RedirectResponse
     {
         $record = $this->findScoped($request, $appointment);
+        if ($record->workOrders()->where('status', '!=', 'cancelled')->exists()) {
+            throw new ConflictHttpException('Cancel the draft work order before cancelling this appointment. Issued work orders must be reconciled instead.');
+        }
         $transition->handle($request, $record, 'cancelled', $request->string('reason')->toString());
         Inertia::flash('toast', ['type' => 'success', 'message' => "Appointment {$record->appointment_number} cancelled."]);
 

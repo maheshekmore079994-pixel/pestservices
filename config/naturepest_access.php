@@ -13,6 +13,16 @@ $permissions = [
     'appointments.update' => 'Update appointments',
     'appointments.dispatch' => 'Dispatch and change visit status',
     'appointments.cancel' => 'Cancel appointments',
+    'work_orders.view' => 'View work orders and job-document custody',
+    'work_orders.create' => 'Prepare work orders',
+    'work_orders.issue' => 'Issue work orders and physical slips',
+    'work_orders.execute.assigned' => 'Execute assigned work orders',
+    'work_orders.reconcile' => 'Reconcile returned work-order documents',
+    'work_orders.cancel' => 'Cancel draft work orders',
+    'job_documents.register' => 'Register physical job documents',
+    'job_documents.issue' => 'Issue physical job documents',
+    'job_documents.return' => 'Return or recover physical job documents',
+    'job_documents.report_loss' => 'Report physical job documents lost',
     'inventory.view' => 'View inventory',
     'inventory.products.create' => 'Create inventory products',
     'inventory.products.update' => 'Update inventory products',
@@ -49,6 +59,8 @@ return [
         'dispatcher' => ['label' => 'Dispatcher', 'permissions' => [
             'clients.view', 'appointments.view', 'appointments.create', 'appointments.update',
             'appointments.dispatch', 'appointments.cancel', 'equipment.view',
+            'work_orders.view', 'work_orders.create', 'work_orders.issue', 'work_orders.cancel',
+            'job_documents.issue', 'job_documents.return', 'job_documents.report_loss',
         ]],
         'inventory_storekeeper' => ['label' => 'Inventory storekeeper', 'permissions' => [
             'inventory.view', 'inventory.products.create', 'inventory.products.update',
@@ -56,9 +68,14 @@ return [
             'inventory.barcodes.lookup', 'equipment.view', 'equipment.create',
             'equipment.update', 'equipment.assign', 'equipment.maintain',
             'equipment.cost.view', 'reports.view',
+            'work_orders.view', 'work_orders.issue', 'work_orders.reconcile',
+            'job_documents.register', 'job_documents.issue', 'job_documents.return',
+            'job_documents.report_loss',
         ]],
         'technician' => ['label' => 'Technician', 'permissions' => [
             'appointments.view', 'appointments.dispatch', 'inventory.barcodes.lookup', 'equipment.view',
+            'work_orders.view', 'work_orders.execute.assigned', 'job_documents.return',
+            'job_documents.report_loss',
         ]],
         'sales' => ['label' => 'Sales / CRM', 'permissions' => [
             'clients.view', 'clients.create', 'clients.update', 'clients.sites.create',
@@ -70,7 +87,7 @@ return [
         ]],
         'auditor' => ['label' => 'Read-only auditor', 'permissions' => [
             'clients.view', 'appointments.view', 'inventory.view', 'equipment.view',
-            'finance.view', 'reports.view', 'reports.export', 'activity.view',
+            'work_orders.view', 'finance.view', 'reports.view', 'reports.export', 'activity.view',
         ]],
     ],
 ];

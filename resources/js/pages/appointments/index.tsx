@@ -123,7 +123,6 @@ const nextStatus: Record<string, string> = {
     dispatched: 'en_route',
     en_route: 'arrived',
     arrived: 'in_progress',
-    in_progress: 'completed',
 };
 
 function localInputValue(value?: string) {

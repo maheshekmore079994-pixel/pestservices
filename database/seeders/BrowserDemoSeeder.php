@@ -171,6 +171,7 @@ class BrowserDemoSeeder extends Seeder
         }
 
         $this->call(EquipmentDemoSeeder::class);
+        $this->call(WorkOrderDemoSeeder::class);
         $this->call(ExistingSystemSeeder::class);
     }
 }
