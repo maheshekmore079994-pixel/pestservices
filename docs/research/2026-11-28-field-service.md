@@ -39,3 +39,9 @@ Authorization follows least privilege, default denial, per-request enforcement, 
 - Job cost and margin, unbilled visits, receivables, cash/gateway settlement
 - Licence, SDS, training, medical, and document expiry
 - One exportable evidence dossier per completed visit
+
+## Service-completion evidence cross-check â€” 2026-12-08
+
+- A [Rentokil service-completion slip hosted by FSSAI](https://hygiene.fssai.gov.in/files/docs/34514_baskin%20pdf_merged.pdf#page=1) records the service location, service type, areas treated, target pests, materials/chemicals, quantity, technician, customer acknowledgement, observations, and recommendations. Decision: these are structured visit-version fields, not a single free-text note.
+- The [Pennsylvania pest-control contract reporting specification](https://www.emarketplace.state.pa.us/FileDownload.aspx?file=4400001699%5CContractFile.pdf#page=137) requires service-report details including locations serviced, materials used, findings, recommendations, and technician/customer signatures. Decision: keep field evidence tied to the exact visit and require independent office acceptance before completion.
+- [Rentokil ServiceTrak guidance](https://www.rentokil.com/dam/jcr%3Aea4fb857-1153-4d43-ac5d-e5d07fa1d624/ren-my-service-trak-pestfaq-website.2023-08-25-11-33-51.pdf#page=2) emphasizes visit details, pest activity, recommendations, materials, and audit-ready trend information. Decision: preserve granular evidence now so later reports can aggregate without reconstructing facts from paper or free text.

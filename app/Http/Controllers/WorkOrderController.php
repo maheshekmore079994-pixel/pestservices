@@ -33,10 +33,12 @@ class WorkOrderController extends Controller
         abort_unless($access->allows($user, 'work_orders.view'), 403);
         $organizationId = $access->currentOrganizationId($user);
         $branchIds = $access->allowedBranchIds($user);
-        $technicianOnly = $access->currentRole($user) === 'technician';
+        $assignedOnly = $access->allows($user, 'work_orders.execute.assigned')
+            && ! collect(['work_orders.create', 'work_orders.issue', 'work_orders.reconcile', 'work_orders.cancel'])
+                ->contains(fn (string $permission): bool => $access->allows($user, $permission));
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', Rule::in(['all', 'draft', 'issued', 'in_progress', 'submitted', 'custody_reconciled', 'cancelled'])],
+            'status' => ['nullable', Rule::in(['all', 'draft', 'issued', 'in_progress', 'submitted', 'custody_reconciled', 'completed', 'cancelled'])],
             'branch_id' => ['nullable', Rule::in(['all', ...$branchIds])],
             'attention' => ['nullable', Rule::in(['all', 'open_custody', 'lost', 'ready'])],
             'selected' => ['nullable', 'string', 'max:26'],
@@ -50,7 +52,7 @@ class WorkOrderController extends Controller
         $scope = WorkOrder::query()
             ->where('organization_id', $organizationId)
             ->whereIn('branch_id', $branchIds)
-            ->when($technicianOnly, fn ($query) => $query->where('primary_technician_id', $user->id));
+            ->when($assignedOnly, fn ($query) => $query->where('primary_technician_id', $user->id));
         $orders = (clone $scope)
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('work_order_number', 'like', "%{$search}%")
@@ -134,7 +136,7 @@ class WorkOrderController extends Controller
         $documentScope = JobDocument::query()
             ->where('organization_id', $organizationId)
             ->whereIn('branch_id', $branchIds)
-            ->when($technicianOnly, fn ($query) => $query->whereHas('workOrder', fn ($query) => $query->where('primary_technician_id', $user->id)));
+            ->when($assignedOnly, fn ($query) => $query->whereHas('workOrder', fn ($query) => $query->where('primary_technician_id', $user->id)));
         $branches = DB::table('branches')
             ->where('organization_id', $organizationId)
             ->whereIn('id', $branchIds)

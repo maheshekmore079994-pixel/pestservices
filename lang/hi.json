@@ -1,0 +1,12 @@
+{
+    "Service visit started with an auditable field record.": "सेवा विज़िट लेखापरीक्षण योग्य फील्ड रिकॉर्ड के साथ शुरू हुई।",
+    "Visit evidence submitted for independent review.": "विज़िट का प्रमाण स्वतंत्र समीक्षा के लिए जमा किया गया।",
+    "Visit review decision recorded.": "विज़िट समीक्षा का निर्णय दर्ज किया गया।",
+    "Reviewed service visit completed.": "समीक्षित सेवा विज़िट पूर्ण हुई।",
+    "Visit material issued with linked stock evidence.": "विज़िट सामग्री संबद्ध स्टॉक प्रमाण के साथ जारी की गई।",
+    "Material outcome recorded.": "सामग्री का परिणाम दर्ज किया गया।",
+    "Material loss decision recorded.": "सामग्री हानि का निर्णय दर्ज किया गया।",
+    "Material adjustment decision recorded.": "सामग्री समायोजन का निर्णय दर्ज किया गया।",
+    "Physical return confirmed in office custody.": "भौतिक वापसी कार्यालय अभिरक्षा में सत्यापित की गई।",
+    "Material allocation reconciled.": "सामग्री आवंटन का मिलान पूर्ण हुआ।"
+}

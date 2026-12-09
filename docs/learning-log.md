@@ -90,3 +90,28 @@ This is an append-only record of findings that should influence later runs. Reco
 - UI capability hiding can still leak office preparation choices in page data. Decision: option payloads, exception totals, and detail queries must be scope-filtered independently of button visibility; technicians receive only their assigned work orders and no unneeded appointment or available-slip options.
 - A changed draft must not be issued from a stale appointment snapshot. Decision: issue revalidates the snapshot, appointment state, technician, and current branch assignment; cancelling the draft preserves its evidence and permits a replacement revision.
 - A recovered single-use slip must remain traceable to its original work order. Decision: recovery ends at `recovered_returned`; it never restores `available`, and a dedicated test attempts reuse on a different work order.
+
+## 2026-12-08 - guarded visit completion and material reconciliation
+
+- A technician declaring unused material returned does not prove office custody. Decision: retain `return_reported` as an unresolved exception and post the return movement only after a different authorized office actor counts and accepts it; unusable batches are forced into quarantine.
+- A loss report is evidence of an exception, not authority to reduce stock. Decision: only a different actor with loss-approval permission can post the loss movement; a rejected loss remains in history and allows the quantity to be accounted for by a later valid outcome.
+- One-time sticker evidence and divisible bulk material need different outcome rules. Decision: a sticker-backed allocation accepts one full-quantity outcome, while untagged bulk allocations can be split across consumed, returned, waste/damage, and approved-loss entries.
+- Submitted service notes are audit evidence, not an editable form. Decision: canonicalize and hash each immutable submission, link corrections as new revisions, and forbid technician self-review.
+- Appointment, work-order, visit, paper custody, and material status are related projections with different proof thresholds. Decision: expose separate technician, reviewer, and inventory queues, and project all three operational records to completed only through the guarded visit-completion command.
+- Responsive screens alone do not provide offline reliability. Decision: keep commands idempotent and record device capture time now, but label the current workflow as requiring online validation until a durable encrypted outbox, conflict handling, and real-device recovery tests exist.
+
+## 2026-12-09 - hostile visit-control correction
+
+- Requiring office reconciliation before evidence submission would delay or lose on-site facts, while allowing submission with unreported issued quantity can strand stock after the work order advances. Decision: require every issued quantity to have a field outcome or unresolved exception report before submission, allow independent office resolution afterward, and keep final completion gated on exact reconciliation.
+- Controller-only removal of generic work-order start/submit still left mobile, import, or console callers able to bypass structured visit evidence. Decision: the authoritative work-order domain now rejects those transitions; only the service-visit lifecycle can project field start and submission.
+- Technician-entered waste or damage is financially equivalent to a stock write-off. Decision: record it first as a report and require a different authorized office actor to approve or reject it before posting the waste movement.
+- A technician-reported return quantity is not proof of what reached the office. Decision: office receipt records a physical count; a lower count rejects the report without moving stock, preserves both values, and requires corrected return/loss outcomes before reconciliation.
+- A valid custody location can outlive a technician's branch access. Decision: revalidate active organization and branch membership at material issue time so stock is never issued to removed staff.
+- Permission-driven module grouping can accidentally expose dead navigation links to custom roles. Decision: each submenu is gated by its own action capability, and visit-only or return-only roles receive only usable routes and options.
+
+## 2026-12-09 - release-gate visit hardening
+
+- A product can be recalled or a batch can expire after valid issue but before delayed field entry. Rejecting the truthful custody exit would force a false return/loss or permanently strand the visit. Decision: allow consumption only through the exact open issued allocation and assigned/takeover command while generic movement, issue, and transfer rules remain restricted.
+- Deactivating a technician after field work previously stranded both service evidence and issued stock. Decision: permit a separately authorized office takeover only when the original technician is inactive or no longer branch-assigned; preserve the original custody identity, acting user, and mandatory takeover reason and retain independent review.
+- Server rejection without visible dialog errors makes a guarded workflow look inert and encourages duplicate attempts. Decision: every visit/material command dialog owns a stable idempotency key, blocks duplicate submission, validates high-risk date/quantity inputs, and renders the first server/domain error inline.
+- Append-only immutability alone is insufficient when an already reconciled outcome is later proven wrong. Decision: post-reconciliation material correction must be a separately approved reversal-and-repost chain linked to the original movement/event; it remains a mandatory production gate and may not be substituted with direct edits.

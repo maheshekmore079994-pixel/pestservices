@@ -89,6 +89,12 @@ class HandleInertiaRequests extends Middleware
             $modules[$module] = $user !== null && $access->allows($user, $permission);
         }
 
+        $modules['workOrders'] = $modules['workOrders']
+            || $can('visits.view') || $can('visits.review') || $can('visits.complete');
+        $modules['appointments'] = $modules['appointments']
+            || $can('visits.view') || $can('visits.review') || $can('visits.complete');
+        $modules['inventory'] = $modules['inventory'] || $can('visit_materials.view');
+
         return [
             'role' => $user === null ? null : $access->currentRole($user),
             'isAdministrator' => $user !== null && $access->isOrganizationAdministrator($user),
@@ -105,12 +111,14 @@ class HandleInertiaRequests extends Middleware
                     ],
                 ],
                 'appointments' => [
+                    'view' => $can('appointments.view'),
                     'create' => $can('appointments.create'),
                     'update' => $can('appointments.update'),
                     'dispatch' => $can('appointments.dispatch'),
                     'cancel' => $can('appointments.cancel'),
                 ],
                 'inventory' => [
+                    'view' => $can('inventory.view'),
                     'products' => [
                         'create' => $can('inventory.products.create'),
                         'update' => $can('inventory.products.update'),
@@ -129,12 +137,30 @@ class HandleInertiaRequests extends Middleware
                     'correct' => $can('equipment.correct') && $user !== null && $access->isOrganizationAdministrator($user),
                 ],
                 'workOrders' => [
+                    'view' => $can('work_orders.view'),
                     'create' => $can('work_orders.create'),
                     'issue' => $can('work_orders.issue'),
                     'execute' => $can('work_orders.execute.assigned'),
                     'reconcile' => $can('work_orders.reconcile'),
                     'registerDocument' => $can('job_documents.register'),
                     'returnDocument' => $can('job_documents.return'),
+                ],
+                'visits' => [
+                    'view' => $can('visits.view'),
+                    'execute' => $can('visits.execute.assigned'),
+                    'takeover' => $can('visits.execute.takeover'),
+                    'review' => $can('visits.review'),
+                    'complete' => $can('visits.complete'),
+                ],
+                'visitMaterials' => [
+                    'view' => $can('visit_materials.view'),
+                    'issue' => $can('visit_materials.issue'),
+                    'recordOutcome' => $can('visit_materials.record_outcome'),
+                    'recordOutcomeTakeover' => $can('visit_materials.record_outcome.takeover'),
+                    'receiveReturn' => $can('visit_materials.receive_return'),
+                    'approveAdjustment' => $can('visit_materials.approve_adjustment'),
+                    'approveLoss' => $can('visit_materials.approve_loss'),
+                    'reconcile' => $can('visit_materials.reconcile'),
                 ],
                 'team' => [
                     'create' => $can('team.create'),

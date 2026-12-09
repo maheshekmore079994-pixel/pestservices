@@ -119,7 +119,6 @@ class ManageWorkOrderLifecycle
             $eventType = (string) $data['event_type'];
             $permission = match ($eventType) {
                 'issued' => 'work_orders.issue',
-                'started', 'submitted' => 'work_orders.execute.assigned',
                 'custody_reconciled' => 'work_orders.reconcile',
                 'cancelled' => 'work_orders.cancel',
                 default => throw new DomainException('Unsupported work-order transition.'),
@@ -131,17 +130,9 @@ class ManageWorkOrderLifecycle
                 $permission,
             );
 
-            if (in_array($eventType, ['started', 'submitted'], true)
-                && $data['actor_id'] !== $workOrder->primary_technician_id
-                && ! $this->isAdministrator($workOrder->organization_id, $data['actor_id'])) {
-                throw new DomainException('Only the assigned technician can execute this work order.');
-            }
-
             $fromStatus = $workOrder->status;
             $toStatus = match ($eventType) {
                 'issued' => $this->issue($workOrder, $data),
-                'started' => $this->requireTransition($workOrder, ['issued'], 'in_progress'),
-                'submitted' => $this->requireTransition($workOrder, ['in_progress'], 'submitted'),
                 'custody_reconciled' => $this->reconcile($workOrder),
                 'cancelled' => $this->requireTransition($workOrder, ['draft'], 'cancelled'),
             };
@@ -150,8 +141,6 @@ class ManageWorkOrderLifecycle
                 $workOrder->forceFill([
                     'status' => $toStatus,
                     'issued_at' => $eventType === 'issued' ? now() : $workOrder->issued_at,
-                    'started_at' => $eventType === 'started' ? now() : $workOrder->started_at,
-                    'submitted_at' => $eventType === 'submitted' ? now() : $workOrder->submitted_at,
                     'custody_reconciled_at' => $eventType === 'custody_reconciled' ? now() : $workOrder->custody_reconciled_at,
                 ])->save();
             });
@@ -333,19 +322,6 @@ class ManageWorkOrderLifecycle
         $sequence = WorkOrder::query()->where('organization_id', $organizationId)->count() + 1;
 
         return 'WO-'.now()->format('Ymd').'-'.str_pad((string) $sequence, 6, '0', STR_PAD_LEFT);
-    }
-
-    private function isAdministrator(string $organizationId, int $actorId): bool
-    {
-        $role = DB::table('organization_user')
-            ->where('organization_id', $organizationId)
-            ->where('user_id', $actorId)
-            ->where('status', 'active')
-            ->value('role');
-
-        return is_string($role) && in_array(strtolower($role), [
-            'owner', 'system_administrator', 'organization_admin', 'administrator', 'admin',
-        ], true);
     }
 
     /** @param array<string, mixed> $data */

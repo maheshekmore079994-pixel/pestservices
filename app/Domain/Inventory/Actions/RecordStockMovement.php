@@ -9,6 +9,7 @@ use App\Models\ProductBatch;
 use App\Models\StockBalance;
 use App\Models\StockLocation;
 use App\Models\StockMovement;
+use App\Models\VisitMaterialAllocation;
 use Brick\Math\BigDecimal;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,11 @@ class RecordStockMovement
             $product = Product::query()->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             $this->assertOrganization($data['organization_id'], $product->organization_id, 'product');
 
-            if ($product->status !== 'active') {
+            $isControlledIssuedConsumption = $this->isControlledIssuedConsumption($data, $product);
+
+            if ($product->status !== 'active'
+                && ! in_array($data['movement_type'], ['return', 'waste', 'loss'], true)
+                && ! $isControlledIssuedConsumption) {
                 throw new DomainException('Inactive or recalled products cannot be moved.');
             }
 
@@ -77,7 +82,7 @@ class RecordStockMovement
 
             $locations = $this->resolveLocations($data);
             $this->assertMovementShape($data, $locations);
-            $batch = $this->resolveBatch($data, $product, $locations['to']);
+            $batch = $this->resolveBatch($data, $product, $locations['to'], $isControlledIssuedConsumption);
 
             $balances = $this->lockBalances(
                 $data['organization_id'],
@@ -226,7 +231,7 @@ class RecordStockMovement
     }
 
     /** @param array<string, mixed> $data */
-    private function resolveBatch(array $data, Product $product, ?StockLocation $destination): ?ProductBatch
+    private function resolveBatch(array $data, Product $product, ?StockLocation $destination, bool $isControlledIssuedConsumption): ?ProductBatch
     {
         $batchId = $data['product_batch_id'] ?? null;
 
@@ -255,7 +260,8 @@ class RecordStockMovement
             throw new DomainException('Expired stock may only be received into quarantine.');
         }
 
-        if (in_array($data['movement_type'], ['issue', 'consume', 'transfer'], true)) {
+        if (in_array($data['movement_type'], ['issue', 'transfer'], true)
+            || ($data['movement_type'] === 'consume' && ! $isControlledIssuedConsumption)) {
             if ($batch->status !== 'available') {
                 throw new DomainException('Only available batches can be issued or consumed.');
             }
@@ -266,6 +272,52 @@ class RecordStockMovement
         }
 
         return $batch;
+    }
+
+    /** @param array<string, mixed> $data */
+    private function isControlledIssuedConsumption(array $data, Product $product): bool
+    {
+        if (($data['movement_type'] ?? null) !== 'consume'
+            || ($data['source_type'] ?? null) !== VisitMaterialAllocation::class
+            || ! is_string($data['source_id'] ?? null)
+            || ! is_string($data['from_location_id'] ?? null)) {
+            return false;
+        }
+
+        $allocation = VisitMaterialAllocation::query()
+            ->where('organization_id', $data['organization_id'])
+            ->whereKey($data['source_id'])
+            ->with('workOrder')
+            ->lockForUpdate()
+            ->first();
+
+        if ($allocation === null
+            || $allocation->status !== 'open'
+            || $allocation->issued_movement_id === null
+            || $allocation->product_id !== $product->id
+            || $allocation->product_batch_id !== ($data['product_batch_id'] ?? null)
+            || $allocation->custody_location_id !== $data['from_location_id']) {
+            throw new DomainException('Restricted consumption must match an open issued allocation and its assigned technician.');
+        }
+
+        if ($allocation->workOrder->primary_technician_id !== $data['actor_id']) {
+            $metadata = is_array($data['metadata'] ?? null) ? $data['metadata'] : [];
+            $permissions = DB::table('organization_user')
+                ->where('organization_id', $data['organization_id'])
+                ->where('user_id', $data['actor_id'])
+                ->where('status', 'active')
+                ->value('permissions');
+            $permissions = is_string($permissions) ? json_decode($permissions, true) : $permissions;
+
+            if (($metadata['takeover_of_user_id'] ?? null) !== $allocation->workOrder->primary_technician_id
+                || ! is_array($permissions)
+                || (! in_array('*', $permissions, true)
+                    && ! in_array('visit_materials.record_outcome.takeover', $permissions, true))) {
+                throw new DomainException('Restricted consumption must match an open issued allocation and its assigned technician.');
+            }
+        }
+
+        return true;
     }
 
     /**

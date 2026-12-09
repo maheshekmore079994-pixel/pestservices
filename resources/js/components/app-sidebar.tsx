@@ -37,7 +37,28 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const modules = usePage().props.authorization.modules;
+    const authorization = usePage().props.authorization;
+    const modules = authorization.modules;
+    const visitActions = authorization.actions.visits as
+        | {
+              view?: boolean;
+              execute?: boolean;
+              review?: boolean;
+              complete?: boolean;
+          }
+        | undefined;
+    const materialActions = authorization.actions.visitMaterials as
+        | { view?: boolean }
+        | undefined;
+    const appointmentActions = authorization.actions.appointments as
+        | { view?: boolean }
+        | undefined;
+    const workOrderActions = authorization.actions.workOrders as
+        | { view?: boolean }
+        | undefined;
+    const inventoryActions = authorization.actions.inventory as
+        | { view?: boolean }
+        | undefined;
     const items: NavItem[] = [
         { title: 'Dashboard', href: dashboard(), icon: LayoutDashboard },
     ];
@@ -62,21 +83,33 @@ export function AppSidebar() {
     if (modules.appointments)
         items.push({
             title: 'Appointments',
-            href: '/schedule',
+            href: appointmentActions?.view
+                ? '/schedule'
+                : visitActions?.view
+                  ? '/visits'
+                  : '/visit-reviews',
             icon: CalendarDays,
             items: [
-                { title: 'Schedule', href: '/schedule', icon: CalendarDays },
-                {
-                    title: 'Dispatch queue',
-                    href: '/schedule?status=dispatched',
-                    icon: ClipboardList,
-                },
-                {
-                    title: 'Field progress',
-                    href: '/schedule?status=in_progress',
-                    icon: PackageSearch,
-                },
-                ...(modules.workOrders
+                ...(appointmentActions?.view
+                    ? [
+                          {
+                              title: 'Schedule',
+                              href: '/schedule',
+                              icon: CalendarDays,
+                          },
+                          {
+                              title: 'Dispatch queue',
+                              href: '/schedule?status=dispatched',
+                              icon: ClipboardList,
+                          },
+                          {
+                              title: 'Field progress',
+                              href: '/schedule?status=in_progress',
+                              icon: PackageSearch,
+                          },
+                      ]
+                    : []),
+                ...(workOrderActions?.view
                     ? [
                           {
                               title: 'Work orders & slips',
@@ -85,45 +118,80 @@ export function AppSidebar() {
                           },
                       ]
                     : []),
+                ...(visitActions?.view
+                    ? [
+                          {
+                              title: 'Field visits',
+                              href: '/visits',
+                              icon: PackageSearch,
+                          },
+                      ]
+                    : []),
+                ...(visitActions?.review || visitActions?.complete
+                    ? [
+                          {
+                              title: 'Review & close',
+                              href: '/visit-reviews',
+                              icon: ShieldCheck,
+                          },
+                      ]
+                    : []),
             ],
         });
     if (modules.inventory)
         items.push({
             title: 'Stock & expiry',
-            href: '/inventory',
+            href: inventoryActions?.view ? '/inventory' : '/visit-materials',
             icon: Boxes,
             items: [
-                {
-                    title: 'Stock control',
-                    href: '/inventory#products',
-                    items: [
-                        {
-                            title: 'Products & batches',
-                            href: '/inventory#products',
-                            icon: Boxes,
-                        },
-                        {
-                            title: 'Expiry watch',
-                            href: '/inventory?expiry=expiring_90',
-                            icon: ShieldCheck,
-                        },
-                        {
-                            title: 'Locations',
-                            href: '/inventory#locations',
-                            icon: Warehouse,
-                        },
-                    ],
-                },
-                {
-                    title: 'Movement ledger',
-                    href: '/inventory/movements',
-                    icon: ClipboardList,
-                },
-                {
-                    title: 'Scanner & barcodes',
-                    href: '/inventory/barcodes',
-                    icon: ScanBarcode,
-                },
+                ...(inventoryActions?.view
+                    ? [
+                          {
+                              title: 'Stock control',
+                              href: '/inventory#products',
+                              items: [
+                                  {
+                                      title: 'Products & batches',
+                                      href: '/inventory#products',
+                                      icon: Boxes,
+                                  },
+                                  {
+                                      title: 'Expiry watch',
+                                      href: '/inventory?expiry=expiring_90',
+                                      icon: ShieldCheck,
+                                  },
+                                  {
+                                      title: 'Locations',
+                                      href: '/inventory#locations',
+                                      icon: Warehouse,
+                                  },
+                              ],
+                          },
+                          {
+                              title: 'Movement ledger',
+                              href: '/inventory/movements',
+                              icon: ClipboardList,
+                          },
+                      ]
+                    : []),
+                ...(materialActions?.view
+                    ? [
+                          {
+                              title: 'Visit allocations',
+                              href: '/visit-materials',
+                              icon: PackageSearch,
+                          },
+                      ]
+                    : []),
+                ...(inventoryActions?.view
+                    ? [
+                          {
+                              title: 'Scanner & barcodes',
+                              href: '/inventory/barcodes',
+                              icon: ScanBarcode,
+                          },
+                      ]
+                    : []),
             ],
         });
     if (modules.equipment)

@@ -170,3 +170,32 @@ Next:
 - Build the visit execution record: checklist/findings, pest/method/area evidence, customer acknowledgement, attachments with hashes, supervisor review, and versioned completion corrections.
 - Link visit material allocation to the stock/barcode ledgers and enforce `issued = consumed + returned + waste/damage + approved loss` before visit completion.
 - Add the staged job-slip/signed-slip import mapping review for legacy client, site, technician, and service aliases; never post ambiguous spreadsheet rows directly to live evidence.
+
+## 2026-12-09 - guarded visit execution and material reconciliation
+
+Completed in this run:
+
+- Added separate field-visit, independent-review, and material-reconciliation workspaces with filters, server pagination, responsive cards, permission-aware navigation, and inline command errors.
+- Added immutable, canonically hashed service-evidence revisions with checklist, findings, areas, pests, methods, customer acknowledgement/refusal, correction requests, independent review, and guarded completion.
+- Added append-only visit material issue/outcome/return/waste/damage/loss/reconciliation evidence linked to stock movements, batch/expiry controls, one-time tokens, technician custody, and the work order.
+- Enforced the quantity equation, two-person return/exception decisions, rejected physical-count variance, recalled-return quarantine, stable command idempotency, branch/organization scope, and direct work-order completion bypass rejection.
+- Added delayed truthful consumption for an exact previously issued allocation after later recall/expiry, while keeping generic restricted stock movement blocked.
+- Added audited office takeover for evidence and material outcomes only after the assigned technician is inactive or removed; the original custody identity, acting user, and reason remain visible.
+- Added Hindi and Marathi controlled workflow labels and persisted locale-aware dates; full screen-copy translation remains incremental.
+- Recorded the external service-record references, ADR 0005, and reusable hostile-review findings.
+
+Verification:
+
+- Full backend suite: passed (180 tests, 1,055 assertions).
+- PHP formatting and PHPStan: passed with zero errors.
+- Frontend formatting/lint and TypeScript: passed.
+- Production bundle: passed (2,348 modules) with `RAYON_NUM_THREADS=1` after the Windows Rust bundler exhausted memory with unrestricted workers.
+- Clean QA migration and BrowserDemo seed: passed; the real-data seed retained 29 catalogue products and 1,872 sticker tokens while skipping the one known duplicate row.
+- Browser smoke testing is intentionally deferred at the user's request until the development gates are further settled.
+
+Mandatory next gates:
+
+- Add independently approved post-reconciliation material reversal/repost commands linked to original events and movements; never edit posted evidence.
+- Add attachment storage, capture/upload timestamps, hashes, malware controls, and review evidence.
+- Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
+- Demonstrate MySQL tenant-integrity/immutability controls, package-unit conversion evidence, representative rollback/restore, and an audit-pack export before production deployment.

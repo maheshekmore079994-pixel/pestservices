@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -30,6 +31,7 @@ use LogicException;
  * @property Appointment $appointment
  * @property Branch $branch
  * @property User $primaryTechnician
+ * @property ServiceVisit|null $serviceVisit
  */
 class WorkOrder extends Model
 {
@@ -90,6 +92,18 @@ class WorkOrder extends Model
     public function jobDocuments(): HasMany
     {
         return $this->hasMany(JobDocument::class);
+    }
+
+    /** @return HasMany<VisitMaterialAllocation, $this> */
+    public function materialAllocations(): HasMany
+    {
+        return $this->hasMany(VisitMaterialAllocation::class);
+    }
+
+    /** @return HasOne<ServiceVisit, $this> */
+    public function serviceVisit(): HasOne
+    {
+        return $this->hasOne(ServiceVisit::class);
     }
 
     protected static function booted(): void

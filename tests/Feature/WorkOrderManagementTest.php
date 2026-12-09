@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Visits\Actions\ManageServiceVisitLifecycle;
 use App\Domain\WorkOrders\Actions\ManageJobDocumentCustody;
 use App\Domain\WorkOrders\Actions\ManageWorkOrderLifecycle;
 use App\Models\Appointment;
@@ -74,8 +75,32 @@ class WorkOrderManagementTest extends TestCase
         $this->assertSame('issued', $jobSlip->fresh()->status);
         $this->assertSame($technician->id, $jobSlip->fresh()->custodian_user_id);
 
-        $lifecycle->transition($this->transitionCommand($technician, $organization, $order, 'started'));
-        $lifecycle->transition($this->transitionCommand($technician, $organization, $order, 'submitted'));
+        $visits = app(ManageServiceVisitLifecycle::class);
+        $visit = $visits->start([
+            'organization_id' => $organization->id,
+            'work_order_id' => $order->id,
+            'actor_id' => $technician->id,
+            'reason' => 'Technician started the assigned physical service.',
+            'idempotency_key' => 'visit-start-'.$order->id,
+        ]);
+        $visits->submit([
+            'organization_id' => $organization->id,
+            'service_visit_id' => $visit->id,
+            'actor_id' => $technician->id,
+            'reason' => 'Technician submitted the physical service evidence.',
+            'idempotency_key' => 'visit-submit-'.$order->id,
+            'evidence' => [
+                'actual_ended_at' => now()->toIso8601String(),
+                'areas' => ['Kitchen'],
+                'pests' => ['Cockroach activity'],
+                'methods' => ['Gel bait application'],
+                'findings' => ['Low activity near sink'],
+                'actions' => ['Applied labelled dose'],
+                'recommendations' => [],
+                'checklist' => [['label' => 'Site contact briefed', 'result' => 'pass']],
+                'acknowledgement' => ['type' => 'typed_name', 'name' => 'Client contact', 'role' => 'Manager'],
+            ],
+        ]);
 
         try {
             $lifecycle->transition($this->transitionCommand($owner, $organization, $order, 'custody_reconciled'));
@@ -88,7 +113,35 @@ class WorkOrderManagementTest extends TestCase
         $documents->transition($this->documentTransitionCommand($technician, $organization, $signedSlip, 'returned'));
         $lifecycle->transition($this->transitionCommand($owner, $organization, $order, 'custody_reconciled'));
 
+        $visits->review([
+            'organization_id' => $organization->id,
+            'service_visit_id' => $visit->id,
+            'actor_id' => $owner->id,
+            'decision' => 'correction_required',
+            'reason' => 'Clarify the treatment finding after paper custody was reconciled.',
+            'idempotency_key' => 'physical-review-correction-'.$visit->id,
+        ]);
+        $corrected = $visits->submit([
+            'organization_id' => $organization->id,
+            'service_visit_id' => $visit->id,
+            'actor_id' => $technician->id,
+            'reason' => 'Submitted the requested evidence clarification.',
+            'idempotency_key' => 'physical-corrected-submit-'.$visit->id,
+            'evidence' => [
+                'actual_ended_at' => now()->toIso8601String(),
+                'areas' => ['Kitchen'],
+                'pests' => ['Cockroach activity'],
+                'methods' => ['Gel bait application'],
+                'findings' => ['Low activity confirmed behind the sink'],
+                'actions' => ['Applied labelled dose'],
+                'recommendations' => [],
+                'checklist' => [['label' => 'Site contact briefed', 'result' => 'pass']],
+                'acknowledgement' => ['type' => 'typed_name', 'name' => 'Client contact', 'role' => 'Manager'],
+            ],
+        ]);
+
         $this->assertSame('custody_reconciled', $order->fresh()->status);
+        $this->assertSame(2, $corrected->revision);
         $this->assertDatabaseCount('work_order_events', 5);
         $this->assertDatabaseCount('job_document_custody_events', 6);
     }
@@ -317,7 +370,7 @@ class WorkOrderManagementTest extends TestCase
                 'event_type' => 'started',
                 'reason' => 'Attempted another technician work order.',
                 'idempotency_key' => 'execute-other-tech',
-            ])->assertNotFound();
+            ])->assertSessionHasErrors('event_type');
     }
 
     public function test_technician_page_does_not_receive_office_preparation_or_available_document_options(): void
@@ -336,6 +389,18 @@ class WorkOrderManagementTest extends TestCase
                 ->has('options.availableDocuments', 0)
                 ->where('permissions.create', false)
                 ->where('permissions.registerDocument', false));
+    }
+
+    public function test_domain_rejects_field_execution_without_service_visit_evidence(): void
+    {
+        [$owner, $organization, , $appointment, $technician] = $this->context();
+        $lifecycle = app(ManageWorkOrderLifecycle::class);
+        $order = $lifecycle->prepare($this->prepareCommand($owner, $organization, $appointment));
+        $lifecycle->transition($this->transitionCommand($owner, $organization, $order, 'issued'));
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Unsupported work-order transition');
+        $lifecycle->transition($this->transitionCommand($technician, $organization, $order, 'started'));
     }
 
     public function test_guessed_cross_organization_work_order_and_document_routes_are_not_found(): void
@@ -410,7 +475,8 @@ class WorkOrderManagementTest extends TestCase
         $branch = Branch::create(['organization_id' => $organization->id, 'name' => 'Head office', 'code' => 'HO']);
         $owner = $this->member($organization, $branch, 'owner', ['*']);
         $technician = $this->member($organization, $branch, 'technician', [
-            'work_orders.view', 'work_orders.execute.assigned', 'job_documents.return', 'job_documents.report_loss',
+            'work_orders.view', 'work_orders.execute.assigned', 'visits.execute.assigned',
+            'job_documents.return', 'job_documents.report_loss',
         ]);
         $client = Client::create(['organization_id' => $organization->id, 'name' => 'Audit Client', 'code' => 'CLIENT', 'type' => 'commercial', 'status' => 'active']);
         $site = ServiceSite::create([

@@ -56,9 +56,18 @@ class BrowserDemoSeeder extends Seeder
         ]);
 
         $organization->users()->attach($owner->id, ['role' => 'owner', 'permissions' => json_encode(['*']), 'joined_at' => now()]);
-        $organization->users()->attach($technician->id, ['role' => 'technician', 'permissions' => json_encode(['appointments.view' => true]), 'joined_at' => now()]);
+        $technicianPermissions = [
+            'appointments.view' => true,
+            'work_orders.view' => true,
+            'work_orders.execute.assigned' => true,
+            'visits.view' => true,
+            'visits.execute.assigned' => true,
+            'visit_materials.view' => true,
+            'visit_materials.record_outcome' => true,
+        ];
+        $organization->users()->attach($technician->id, ['role' => 'technician', 'permissions' => json_encode($technicianPermissions), 'joined_at' => now()]);
         $branch->users()->attach($owner->id, ['role' => 'branch_manager', 'permissions' => json_encode(['*'])]);
-        $branch->users()->attach($technician->id, ['role' => 'technician', 'permissions' => json_encode(['appointments.view' => true])]);
+        $branch->users()->attach($technician->id, ['role' => 'technician', 'permissions' => json_encode($technicianPermissions)]);
 
         $clients = [
             ['code' => 'NPS-1001', 'type' => 'commercial', 'name' => 'GreenLeaf Foods', 'contact_name' => 'Priya Shah', 'phone' => '+91 98201 10001'],
@@ -172,6 +181,7 @@ class BrowserDemoSeeder extends Seeder
 
         $this->call(EquipmentDemoSeeder::class);
         $this->call(WorkOrderDemoSeeder::class);
+        $this->call(VisitExecutionDemoSeeder::class);
         $this->call(ExistingSystemSeeder::class);
     }
 }

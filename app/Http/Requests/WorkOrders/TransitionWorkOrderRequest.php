@@ -12,7 +12,6 @@ class TransitionWorkOrderRequest extends OrganizationFormRequest
     {
         return match ($this->input('event_type')) {
             'issued' => 'work_orders.issue',
-            'started', 'submitted' => 'work_orders.execute.assigned',
             'custody_reconciled' => 'work_orders.reconcile',
             'cancelled' => 'work_orders.cancel',
             default => 'work_orders.view',
@@ -23,7 +22,8 @@ class TransitionWorkOrderRequest extends OrganizationFormRequest
     public function rules(): array
     {
         return [
-            'event_type' => ['required', Rule::in(['issued', 'started', 'submitted', 'custody_reconciled', 'cancelled'])],
+            // Field execution is accepted only through the service-visit evidence workflow.
+            'event_type' => ['required', Rule::in(['issued', 'custody_reconciled', 'cancelled'])],
             'job_document_ids' => ['array', 'max:2'],
             'job_document_ids.*' => [
                 'string',

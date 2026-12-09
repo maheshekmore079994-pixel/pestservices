@@ -521,12 +521,6 @@ function WorkOrderActionDialog({
         ...(order.status === 'draft' && permissions.cancel
             ? [{ value: 'cancelled', label: 'Cancel draft' }]
             : []),
-        ...(order.status === 'issued' && permissions.execute
-            ? [{ value: 'started', label: 'Start field work' }]
-            : []),
-        ...(order.status === 'in_progress' && permissions.execute
-            ? [{ value: 'submitted', label: 'Submit field work' }]
-            : []),
         ...(order.status === 'submitted' && permissions.reconcile
             ? [{ value: 'custody_reconciled', label: 'Reconcile custody' }]
             : []),
@@ -918,6 +912,7 @@ export default function WorkOrdersIndex({
                                 'in_progress',
                                 'submitted',
                                 'custody_reconciled',
+                                'completed',
                                 'cancelled',
                             ].map((value) => (
                                 <SelectItem key={value} value={value}>

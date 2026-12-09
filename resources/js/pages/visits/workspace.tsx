@@ -1,0 +1,1165 @@
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import {
+    AlertTriangle,
+    CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    ClipboardCheck,
+    Clock3,
+    FileCheck2,
+    MapPin,
+    Play,
+    RotateCcw,
+    Search,
+    ShieldCheck,
+    UserRound,
+} from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useTranslation } from '@/lib/i18n';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+
+export type VisitRow = {
+    id: string | null;
+    workOrderId: string;
+    number: string;
+    status: string;
+    workOrderStatus: string;
+    branch: { id: string; code: string; name: string };
+    technician: { id: number; name: string; active: boolean };
+    appointment: {
+        id: string;
+        number: string;
+        serviceType: string;
+        scheduledStart: string;
+    };
+    client: { code: string; name: string };
+    site: { code: string; name: string; city: string };
+    startedAt: string | null;
+    submittedAt: string | null;
+    completedAt: string | null;
+    revision: number | null;
+    evidence: Record<string, unknown> | null;
+    evidenceHash?: string | null;
+    materials: { total: number; open: number };
+    documents: { total: number; open: number };
+};
+
+export type VisitWorkspaceProps = {
+    visits: {
+        data: VisitRow[];
+        meta: {
+            currentPage: number;
+            lastPage: number;
+            total: number;
+            from: number | null;
+            to: number | null;
+        };
+    };
+    filters: { search?: string; status?: string; branchId?: string };
+    options?: { branches?: { id: string; code: string; name: string }[] };
+    summary?: {
+        ready?: number;
+        inProgress?: number;
+        submitted?: number;
+        awaitingReview?: number;
+        correctionRequired?: number;
+        reviewed?: number;
+        readyToComplete?: number;
+        completed?: number;
+    };
+    permissions: {
+        execute?: boolean;
+        takeover?: boolean;
+        review: boolean;
+        complete: boolean;
+    };
+};
+
+type EvidenceDraft = {
+    areas: string;
+    pests: string;
+    methods: string;
+    findings: string;
+    actions: string;
+    recommendations: string;
+    checklistLabel: string;
+    checklistResult: string;
+    acknowledgementType: string;
+    acknowledgementName: string;
+    acknowledgementRole: string;
+    acknowledgementReason: string;
+    actualEndedAt: string;
+    reason: string;
+};
+
+const initialEvidence = (): EvidenceDraft => ({
+    areas: '',
+    pests: '',
+    methods: '',
+    findings: '',
+    actions: '',
+    recommendations: '',
+    checklistLabel: 'Site contact briefed',
+    checklistResult: 'pass',
+    acknowledgementType: 'typed_name',
+    acknowledgementName: '',
+    acknowledgementRole: '',
+    acknowledgementReason: '',
+    actualEndedAt: new Date(
+        Date.now() - new Date().getTimezoneOffset() * 60_000,
+    )
+        .toISOString()
+        .slice(0, 16),
+    reason: 'Submitted complete field evidence for independent review.',
+});
+
+function lines(value: string): string[] {
+    return value
+        .split('\n')
+        .map((item) => item.trim())
+        .filter(Boolean);
+}
+
+function commandEvidence(draft: EvidenceDraft) {
+    const endedAt = new Date(draft.actualEndedAt);
+
+    return {
+        actual_ended_at: Number.isNaN(endedAt.getTime())
+            ? ''
+            : endedAt.toISOString(),
+        areas: lines(draft.areas),
+        pests: lines(draft.pests),
+        methods: lines(draft.methods),
+        findings: lines(draft.findings),
+        actions: lines(draft.actions),
+        recommendations: lines(draft.recommendations),
+        checklist: [
+            {
+                label: draft.checklistLabel.trim(),
+                result: draft.checklistResult,
+            },
+        ],
+        acknowledgement:
+            draft.acknowledgementType === 'typed_name'
+                ? {
+                      type: 'typed_name',
+                      name: draft.acknowledgementName.trim(),
+                      role: draft.acknowledgementRole.trim(),
+                  }
+                : {
+                      type: 'refused',
+                      reason: draft.acknowledgementReason.trim(),
+                  },
+    };
+}
+
+function readable(value: string) {
+    return value.replaceAll('_', ' ');
+}
+
+function translatedStatus(
+    status: string,
+    t: ReturnType<typeof useTranslation>['t'],
+) {
+    const keys = {
+        ready: 'ready',
+        in_progress: 'inProgressStatus',
+        correction_required: 'correctionRequired',
+        submitted: 'submitted',
+        reviewed: 'reviewed',
+        completed: 'completed',
+    } as const;
+    return status in keys
+        ? t(keys[status as keyof typeof keys])
+        : readable(status);
+}
+
+function validDateTime(value: string) {
+    return value.trim() !== '' && !Number.isNaN(new Date(value).getTime());
+}
+
+function dateTime(value: string | null, locale: string) {
+    if (!value) return 'Not recorded';
+    return new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(new Date(value));
+}
+
+function evidenceList(value: unknown): string[] {
+    return Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === 'string')
+        : [];
+}
+
+function evidenceText(value: unknown, fallback: string) {
+    return typeof value === 'string' && value.trim() !== '' ? value : fallback;
+}
+
+function EvidenceSummary({ visit }: { visit: VisitRow }) {
+    const { locale } = useTranslation();
+    const evidence = visit.evidence ?? {};
+    const acknowledgement =
+        typeof evidence.acknowledgement === 'object' &&
+        evidence.acknowledgement !== null
+            ? (evidence.acknowledgement as Record<string, unknown>)
+            : {};
+    const checklist = Array.isArray(evidence.checklist)
+        ? (evidence.checklist as Record<string, unknown>[])
+        : [];
+    const groups = [
+        ['Areas treated', evidenceList(evidence.areas)],
+        ['Pests / activity', evidenceList(evidence.pests)],
+        ['Methods', evidenceList(evidence.methods)],
+        ['Findings', evidenceList(evidence.findings)],
+        ['Actions', evidenceList(evidence.actions)],
+        ['Recommendations', evidenceList(evidence.recommendations)],
+    ] as const;
+
+    if (!visit.evidence) return null;
+
+    return (
+        <div className="space-y-3 rounded-lg border bg-muted/20 p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">
+                    Evidence revision {visit.revision}
+                </p>
+                {visit.evidenceHash && (
+                    <code
+                        className="max-w-52 truncate text-[10px] text-muted-foreground"
+                        title={visit.evidenceHash}
+                    >
+                        SHA {visit.evidenceHash}
+                    </code>
+                )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+                {groups.map(([label, items]) => (
+                    <div key={label}>
+                        <p className="text-xs font-semibold text-muted-foreground">
+                            {label}
+                        </p>
+                        <p>
+                            {items.length ? items.join(' · ') : 'None recorded'}
+                        </p>
+                    </div>
+                ))}
+                <div>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                        Checklist
+                    </p>
+                    <p>
+                        {checklist.length
+                            ? checklist
+                                  .map(
+                                      (item) =>
+                                          `${evidenceText(item.label, 'Item')}: ${readable(evidenceText(item.result, 'unknown'))}`,
+                                  )
+                                  .join(' · ')
+                            : 'None recorded'}
+                    </p>
+                </div>
+                <div>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                        Customer acknowledgement
+                    </p>
+                    <p>
+                        {acknowledgement.type === 'typed_name'
+                            ? `${evidenceText(acknowledgement.name, 'Name not recorded')} · ${evidenceText(acknowledgement.role, 'Role not recorded')}`
+                            : `Refused · ${evidenceText(acknowledgement.reason, 'Reason not recorded')}`}
+                    </p>
+                </div>
+                <div className="sm:col-span-2">
+                    <p className="text-xs font-semibold text-muted-foreground">
+                        Actual service time
+                    </p>
+                    <p>
+                        {dateTime(
+                            typeof evidence.actual_started_at === 'string'
+                                ? evidence.actual_started_at
+                                : null,
+                            locale,
+                        )}{' '}
+                        –{' '}
+                        {dateTime(
+                            typeof evidence.actual_ended_at === 'string'
+                                ? evidence.actual_ended_at
+                                : null,
+                            locale,
+                        )}
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function statusTone(status: string) {
+    if (['completed', 'reviewed'].includes(status))
+        return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300';
+    if (['in_progress', 'ready'].includes(status))
+        return 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300';
+    if (['submitted'].includes(status))
+        return 'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300';
+    return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300';
+}
+
+function useCommand() {
+    const key = useRef(crypto.randomUUID());
+    const busy = useRef(false);
+    const [processing, setProcessing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const reset = () => {
+        if (!busy.current) key.current = crypto.randomUUID();
+        setError(null);
+    };
+    const post = (
+        url: string,
+        data: Record<string, unknown>,
+        done?: () => void,
+    ) => {
+        if (busy.current) return;
+        busy.current = true;
+        setProcessing(true);
+        setError(null);
+        router.post(
+            url,
+            {
+                ...data,
+                idempotency_key: key.current,
+                device_captured_at: new Date().toISOString(),
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    key.current = crypto.randomUUID();
+                    setError(null);
+                    done?.();
+                },
+                onError: (errors) => {
+                    setError(
+                        Object.values(errors).find(
+                            (message): message is string =>
+                                typeof message === 'string' && message !== '',
+                        ) ?? 'The action could not be saved.',
+                    );
+                },
+                onFinish: () => {
+                    busy.current = false;
+                    setProcessing(false);
+                },
+            },
+        );
+    };
+    return { post, processing, reset, error };
+}
+
+function CommandError({ message }: { message: string | null }) {
+    const { t } = useTranslation();
+
+    if (!message) return null;
+
+    return (
+        <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+            <p className="font-semibold">{t('actionCouldNotBeSaved')}</p>
+            <p className="mt-1">{message}</p>
+        </div>
+    );
+}
+
+function EvidenceDialog({ visit }: { visit: VisitRow }) {
+    const { t } = useTranslation();
+    const currentUserId = usePage().props.auth.user.id;
+    const isTakeover =
+        currentUserId !== visit.technician.id && !visit.technician.active;
+    const command = useCommand();
+    const [open, setOpen] = useState(false);
+    const [draft, setDraft] = useState(initialEvidence);
+    const update = (field: keyof EvidenceDraft, value: string) =>
+        setDraft((current) => ({ ...current, [field]: value }));
+
+    return (
+        <>
+            <Button className="min-h-11" onClick={() => setOpen(true)}>
+                <ClipboardCheck /> {t('submitEvidence')}
+            </Button>
+            <Dialog
+                open={open}
+                onOpenChange={(next) => {
+                    if (!next) command.reset();
+                    setOpen(next);
+                }}
+            >
+                <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle>{t('serviceEvidence')}</DialogTitle>
+                        <DialogDescription>
+                            One meaningful entry per line. This becomes an
+                            immutable, independently reviewed revision.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {visit.materials.open > 0 && (
+                        <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                            {t('openMaterialWarning')}
+                        </div>
+                    )}
+                    {isTakeover && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                            Office takeover: the assigned technician is
+                            unavailable. Your submission remains attributed to
+                            you and still requires independent review.
+                        </div>
+                    )}
+                    <CommandError message={command.error} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {(
+                            [
+                                ['areas', 'Areas treated'],
+                                ['pests', 'Pests / activity'],
+                                ['methods', 'Treatment methods'],
+                                ['findings', 'Findings'],
+                                ['actions', 'Actions completed'],
+                                [
+                                    'recommendations',
+                                    'Recommendations (optional)',
+                                ],
+                            ] as const
+                        ).map(([field, label]) => (
+                            <div className="grid gap-2" key={field}>
+                                <Label htmlFor={`evidence-${field}`}>
+                                    {label}
+                                </Label>
+                                <textarea
+                                    id={`evidence-${field}`}
+                                    value={draft[field]}
+                                    onChange={(event) =>
+                                        update(field, event.target.value)
+                                    }
+                                    rows={3}
+                                    className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                />
+                            </div>
+                        ))}
+                    </div>
+                    <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="checklist-label">
+                                Checklist item
+                            </Label>
+                            <Input
+                                id="checklist-label"
+                                value={draft.checklistLabel}
+                                onChange={(event) =>
+                                    update('checklistLabel', event.target.value)
+                                }
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Result</Label>
+                            <Select
+                                value={draft.checklistResult}
+                                onValueChange={(value) =>
+                                    update('checklistResult', value)
+                                }
+                            >
+                                <SelectTrigger
+                                    className="min-h-11 w-full"
+                                    aria-label="Checklist result"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="pass">Pass</SelectItem>
+                                    <SelectItem value="fail">Fail</SelectItem>
+                                    <SelectItem value="not_applicable">
+                                        Not applicable
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label>Customer acknowledgement</Label>
+                            <Select
+                                value={draft.acknowledgementType}
+                                onValueChange={(value) =>
+                                    update('acknowledgementType', value)
+                                }
+                            >
+                                <SelectTrigger
+                                    className="min-h-11 w-full"
+                                    aria-label="Customer acknowledgement type"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="typed_name">
+                                        Typed name
+                                    </SelectItem>
+                                    <SelectItem value="refused">
+                                        Refused (document reason)
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {draft.acknowledgementType === 'typed_name' ? (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="ack-name">
+                                        Customer name
+                                    </Label>
+                                    <Input
+                                        id="ack-name"
+                                        value={draft.acknowledgementName}
+                                        onChange={(event) =>
+                                            update(
+                                                'acknowledgementName',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="ack-role">
+                                        Role / designation
+                                    </Label>
+                                    <Input
+                                        id="ack-role"
+                                        value={draft.acknowledgementRole}
+                                        onChange={(event) =>
+                                            update(
+                                                'acknowledgementRole',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                            </>
+                        ) : (
+                            <div className="grid gap-2">
+                                <Label htmlFor="ack-reason">
+                                    Refusal reason
+                                </Label>
+                                <Input
+                                    id="ack-reason"
+                                    value={draft.acknowledgementReason}
+                                    onChange={(event) =>
+                                        update(
+                                            'acknowledgementReason',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </div>
+                        )}
+                        <div className="grid gap-2">
+                            <Label htmlFor="ended-at">Service ended at</Label>
+                            <Input
+                                id="ended-at"
+                                type="datetime-local"
+                                value={draft.actualEndedAt}
+                                aria-invalid={
+                                    !validDateTime(draft.actualEndedAt)
+                                }
+                                onChange={(event) =>
+                                    update('actualEndedAt', event.target.value)
+                                }
+                            />
+                            {!validDateTime(draft.actualEndedAt) && (
+                                <p className="text-xs text-destructive">
+                                    {t('validServiceEndRequired')}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="submit-reason">Submission note</Label>
+                        <Input
+                            id="submit-reason"
+                            value={draft.reason}
+                            onChange={(event) =>
+                                update('reason', event.target.value)
+                            }
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            disabled={
+                                !visit.id ||
+                                !validDateTime(draft.actualEndedAt) ||
+                                command.processing
+                            }
+                            onClick={() =>
+                                command.post(
+                                    `/service-visits/${visit.id}/submit`,
+                                    {
+                                        reason: draft.reason,
+                                        takeover_reason: isTakeover
+                                            ? 'Assigned technician is unavailable; office evidence takeover recorded.'
+                                            : null,
+                                        evidence: commandEvidence(draft),
+                                    },
+                                    () => setOpen(false),
+                                )
+                            }
+                        >
+                            Submit for review
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+function ReviewDialog({ visit }: { visit: VisitRow }) {
+    const { t } = useTranslation();
+    const command = useCommand();
+    const [open, setOpen] = useState(false);
+    const [decision, setDecision] = useState('approved');
+    const [reason, setReason] = useState(
+        'Evidence independently verified against visit and material records.',
+    );
+    return (
+        <>
+            <Button className="min-h-11" onClick={() => setOpen(true)}>
+                <ShieldCheck /> {t('reviewEvidence')}
+            </Button>
+            <Dialog
+                open={open}
+                onOpenChange={(next) => {
+                    if (!next) command.reset();
+                    setOpen(next);
+                }}
+            >
+                <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-xl">
+                    <DialogHeader>
+                        <DialogTitle>{t('independentReview')}</DialogTitle>
+                        <DialogDescription>
+                            Approve the current immutable revision or return it
+                            for a new corrected revision.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <CommandError message={command.error} />
+                    <EvidenceSummary visit={visit} />
+                    <div className="grid gap-2">
+                        <Label>Decision</Label>
+                        <Select value={decision} onValueChange={setDecision}>
+                            <SelectTrigger
+                                className="min-h-11 w-full"
+                                aria-label="Evidence review decision"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="approved">
+                                    Approve evidence
+                                </SelectItem>
+                                <SelectItem value="correction_required">
+                                    Correction required
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="review-reason">Review reason</Label>
+                        <textarea
+                            id="review-reason"
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                            rows={4}
+                            className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            disabled={
+                                !visit.id ||
+                                reason.trim().length < 5 ||
+                                command.processing
+                            }
+                            onClick={() =>
+                                command.post(
+                                    `/service-visits/${visit.id}/review`,
+                                    { decision, reason },
+                                    () => setOpen(false),
+                                )
+                            }
+                        >
+                            {decision === 'approved'
+                                ? 'Approve revision'
+                                : 'Request correction'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+function VisitCard({
+    row,
+    mode,
+    permissions,
+}: {
+    row: VisitRow;
+    mode: 'field' | 'review';
+    permissions: VisitWorkspaceProps['permissions'];
+}) {
+    const { t, locale } = useTranslation();
+    const currentUserId = usePage().props.auth.user.id;
+    const canAssignedExecute =
+        permissions.execute === true &&
+        currentUserId === row.technician.id &&
+        row.technician.active;
+    const canSubmitEvidence =
+        permissions.execute === true &&
+        (currentUserId === row.technician.id ||
+            (permissions.takeover === true && !row.technician.active));
+    const command = useCommand();
+    const start = () =>
+        command.post('/service-visits/start', {
+            work_order_id: row.workOrderId,
+            reason: 'Technician arrived and began the assigned service.',
+        });
+    const complete = () =>
+        command.post(`/service-visits/${row.id}/complete`, {
+            reason: 'Evidence, materials, and document custody independently verified.',
+        });
+    return (
+        <Card className="overflow-hidden transition-shadow hover:shadow-md">
+            <CardContent className="p-0">
+                <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] lg:items-center">
+                    <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-muted-foreground">
+                                {row.number}
+                            </span>
+                            <Badge
+                                variant="outline"
+                                className={statusTone(row.status)}
+                            >
+                                {translatedStatus(row.status, t)}
+                            </Badge>
+                            <Badge variant="outline">
+                                WO {readable(row.workOrderStatus)}
+                            </Badge>
+                        </div>
+                        <div>
+                            <h3 className="truncate font-semibold">
+                                {row.client.name}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                                {row.appointment.serviceType}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                                <MapPin className="size-3.5" /> {row.site.name},{' '}
+                                {row.site.city}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                                <Clock3 className="size-3.5" />{' '}
+                                {dateTime(
+                                    row.appointment.scheduledStart,
+                                    locale,
+                                )}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                                <UserRound className="size-3.5" />{' '}
+                                {row.technician.name}
+                            </span>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div className="rounded-lg border bg-muted/25 p-3">
+                            <p className="text-xs text-muted-foreground">
+                                Materials
+                            </p>
+                            <p className="mt-1 font-semibold">
+                                {row.materials.total - row.materials.open}/
+                                {row.materials.total} reconciled
+                            </p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/25 p-3">
+                            <p className="text-xs text-muted-foreground">
+                                Evidence
+                            </p>
+                            <p className="mt-1 font-semibold">
+                                {row.revision
+                                    ? `Revision ${row.revision}`
+                                    : 'Not submitted'}
+                            </p>
+                        </div>
+                        {row.materials.open > 0 && (
+                            <div className="col-span-2 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                                <AlertTriangle className="size-4" />{' '}
+                                {row.materials.open} material allocation(s)
+                                remain open.
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex min-w-48 flex-col gap-2">
+                        {mode === 'field' &&
+                            canAssignedExecute &&
+                            row.status === 'ready' && (
+                                <Button
+                                    className="min-h-11"
+                                    disabled={command.processing}
+                                    onClick={start}
+                                >
+                                    <Play /> {t('startVisit')}
+                                </Button>
+                            )}
+                        {mode === 'field' &&
+                            canSubmitEvidence &&
+                            ['in_progress', 'correction_required'].includes(
+                                row.status,
+                            ) && <EvidenceDialog visit={row} />}
+                        {mode === 'review' &&
+                            permissions.review &&
+                            row.status === 'submitted' && (
+                                <ReviewDialog visit={row} />
+                            )}
+                        {mode === 'review' &&
+                            permissions.complete &&
+                            row.status === 'reviewed' && (
+                                <Button
+                                    className="min-h-11"
+                                    disabled={command.processing}
+                                    onClick={complete}
+                                >
+                                    <CheckCircle2 /> {t('completeVisit')}
+                                </Button>
+                            )}
+                        <Button variant="outline" className="min-h-11" asChild>
+                            <Link
+                                href={`/work-orders?selected=${row.workOrderId}`}
+                            >
+                                <FileCheck2 /> Work-order evidence
+                            </Link>
+                        </Button>
+                        <CommandError message={command.error} />
+                    </div>
+                </div>
+                {row.evidence &&
+                    ['submitted', 'reviewed', 'completed'].includes(
+                        row.status,
+                    ) && (
+                        <details className="border-t bg-muted/10 px-4 py-3">
+                            <summary className="cursor-pointer text-xs font-semibold">
+                                View submitted evidence
+                            </summary>
+                            <div className="mt-3">
+                                <EvidenceSummary visit={row} />
+                            </div>
+                        </details>
+                    )}
+            </CardContent>
+        </Card>
+    );
+}
+
+export default function VisitWorkspace({
+    visits,
+    filters,
+    summary = {},
+    options,
+    permissions,
+    mode,
+}: VisitWorkspaceProps & { mode: 'field' | 'review' }) {
+    const { t } = useTranslation();
+    const visitActions = usePage().props.authorization.actions.visits as
+        | {
+              view?: boolean;
+              review?: boolean;
+              complete?: boolean;
+          }
+        | undefined;
+    const canViewFieldQueue = visitActions?.view === true;
+    const canViewReviewQueue =
+        visitActions?.review === true || visitActions?.complete === true;
+    const [search, setSearch] = useState(filters.search ?? '');
+    const [status, setStatus] = useState(filters.status ?? 'all');
+    const [branchId, setBranchId] = useState(filters.branchId ?? 'all');
+    const title = mode === 'field' ? t('fieldVisits') : t('visitReviewClose');
+    const subtitle =
+        mode === 'field'
+            ? 'Execute assigned work, reconcile every material, and submit complete service evidence.'
+            : 'Independently review evidence, resolve exceptions, and close only audit-ready visits.';
+    const cards = useMemo(
+        () =>
+            mode === 'field'
+                ? ([
+                      [t('ready'), summary.ready ?? 0, Play],
+                      [t('inProgressStatus'), summary.inProgress ?? 0, Clock3],
+                      [
+                          t('correctionRequired'),
+                          summary.correctionRequired ?? 0,
+                          RotateCcw,
+                      ],
+                  ] as const)
+                : ([
+                      [
+                          t('reviewQueue'),
+                          summary.awaitingReview ?? summary.submitted ?? 0,
+                          ClipboardCheck,
+                      ],
+                      [
+                          t('correctionRequired'),
+                          summary.correctionRequired ?? 0,
+                          RotateCcw,
+                      ],
+                      [
+                          t('reviewed'),
+                          summary.readyToComplete ?? summary.reviewed ?? 0,
+                          ShieldCheck,
+                      ],
+                  ] as const),
+        [mode, summary, t],
+    );
+    const apply = (page?: number) =>
+        router.get(
+            mode === 'field' ? '/visits' : '/visit-reviews',
+            { search: search || undefined, status, branch_id: branchId, page },
+            { preserveState: true, replace: true },
+        );
+
+    return (
+        <div className="space-y-5 p-4 md:p-6">
+            <Head title={title} />
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                    <p className="text-xs font-semibold tracking-[0.18em] text-emerald-600 uppercase">
+                        Service control
+                    </p>
+                    <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
+                        {title}
+                    </h1>
+                    <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                        {subtitle}
+                    </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    {canViewFieldQueue && (
+                        <Button
+                            variant={mode === 'field' ? 'default' : 'outline'}
+                            asChild
+                        >
+                            <Link href="/visits">{t('fieldQueue')}</Link>
+                        </Button>
+                    )}
+                    {canViewReviewQueue && (
+                        <Button
+                            variant={mode === 'review' ? 'default' : 'outline'}
+                            asChild
+                        >
+                            <Link href="/visit-reviews">
+                                {t('reviewQueue')}
+                            </Link>
+                        </Button>
+                    )}
+                </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+                {cards.map(([label, value, Icon]) => (
+                    <Card key={label}>
+                        <CardContent className="flex items-center gap-3 p-4">
+                            <div className="rounded-lg bg-emerald-500/10 p-2 text-emerald-600">
+                                <Icon className="size-5" />
+                            </div>
+                            <div>
+                                <p className="text-2xl font-semibold tabular-nums">
+                                    {value}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {label}
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+            <Card>
+                <CardContent className="p-3">
+                    <form
+                        className="grid gap-2 md:grid-cols-[minmax(240px,1fr)_190px_190px_auto]"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            apply();
+                        }}
+                    >
+                        <div className="relative">
+                            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                className="min-h-11 pl-9"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="Search work order, client, site, technician…"
+                            />
+                        </div>
+                        <Select value={status} onValueChange={setStatus}>
+                            <SelectTrigger
+                                className="min-h-11 w-full"
+                                aria-label="Visit status"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {(mode === 'field'
+                                    ? [
+                                          'all',
+                                          'ready',
+                                          'in_progress',
+                                          'correction_required',
+                                          'submitted',
+                                          'reviewed',
+                                          'completed',
+                                      ]
+                                    : [
+                                          'all',
+                                          'submitted',
+                                          'reviewed',
+                                          'correction_required',
+                                          'completed',
+                                      ]
+                                ).map((value) => (
+                                    <SelectItem key={value} value={value}>
+                                        {value === 'all'
+                                            ? t('allStatuses')
+                                            : translatedStatus(value, t)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Select value={branchId} onValueChange={setBranchId}>
+                            <SelectTrigger
+                                className="min-h-11 w-full"
+                                aria-label="Branch"
+                            >
+                                <SelectValue placeholder="All branches" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    All branches
+                                </SelectItem>
+                                {(options?.branches ?? []).map((branch) => (
+                                    <SelectItem
+                                        key={branch.id}
+                                        value={branch.id}
+                                    >
+                                        {branch.code} · {branch.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Button className="min-h-11" type="submit">
+                            {t('apply')}
+                        </Button>
+                    </form>
+                </CardContent>
+            </Card>
+            <div className="space-y-3">
+                {visits.data.length ? (
+                    visits.data.map((row) => (
+                        <VisitCard
+                            key={`${row.workOrderId}-${row.id ?? 'ready'}`}
+                            row={row}
+                            mode={mode}
+                            permissions={permissions}
+                        />
+                    ))
+                ) : (
+                    <Card>
+                        <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
+                            <ClipboardCheck className="size-8 text-muted-foreground" />
+                            <h2 className="font-semibold">
+                                {t('emptyVisits')}
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                Try another filter or prepare and issue a work
+                                order first.
+                            </p>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+            {visits.meta.lastPage > 1 && (
+                <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                        Showing {visits.meta.from ?? 0}–{visits.meta.to ?? 0} of{' '}
+                        {visits.meta.total}
+                    </p>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            aria-label="Previous page"
+                            disabled={visits.meta.currentPage <= 1}
+                            onClick={() => apply(visits.meta.currentPage - 1)}
+                        >
+                            <ChevronLeft />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            aria-label="Next page"
+                            disabled={
+                                visits.meta.currentPage >= visits.meta.lastPage
+                            }
+                            onClick={() => apply(visits.meta.currentPage + 1)}
+                        >
+                            <ChevronRight />
+                        </Button>
+                    </div>
+                </div>
+            )}
+            <div className="flex gap-3 rounded-lg border bg-muted/25 p-3 text-xs text-muted-foreground">
+                <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
+                <p>
+                    Laravel validates assignment, scope, reconciliation,
+                    independent review, and replay safety. A visit is not
+                    complete merely because a form was submitted.
+                </p>
+            </div>
+        </div>
+    );
+}
