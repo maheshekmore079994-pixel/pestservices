@@ -152,7 +152,7 @@ class VisitMaterialController extends Controller
         $readyToReconcile = (clone $scope)
             ->where('status', 'open')
             ->whereDoesntHave('events', fn ($query) => $query->unresolvedException())
-            ->where(DB::raw('visit_material_allocations.issued_quantity'), '=', MaterialAccounting::effectiveTotal('visit_material_allocations.id'))
+            ->whereRaw('visit_material_allocations.issued_quantity = '.MaterialAccounting::EFFECTIVE_TOTAL_FOR_ALLOCATION_SQL)
             ->count();
 
         return Inertia::render('visit-materials/index', [

@@ -5,7 +5,6 @@ namespace App\Domain\Inventory\Support;
 use App\Models\VisitMaterialEvent;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection;
 
 /**
@@ -51,18 +50,13 @@ final class MaterialAccounting
     }
 
     /**
-     * SQL fragment that sums effective final quantities for the allocation
-     * referenced by `$allocationColumn`, for use inside raw aggregates.
+     * Literal SQL aggregate of effective final quantities for the
+     * `visit_material_allocations` row in the outer query, for raw comparisons.
      */
-    public static function effectiveTotal(string $allocationColumn): Expression
-    {
-        $types = implode(', ', array_map(fn (string $type) => "'{$type}'", self::FINAL_TYPES));
-
-        return 'coalesce((select sum(accounted.quantity) from visit_material_events as accounted'
-            ." where accounted.visit_material_allocation_id = {$allocationColumn}"
-            ." and accounted.event_type in ({$types})"
-            .' and not exists (select 1 from visit_material_events as corrections where corrections.reversal_of_id = accounted.id)), 0)');
-    }
+    public const EFFECTIVE_TOTAL_FOR_ALLOCATION_SQL = 'coalesce((select sum(accounted.quantity) from visit_material_events as accounted'
+        .' where accounted.visit_material_allocation_id = visit_material_allocations.id'
+        ." and accounted.event_type in ('consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved')"
+        .' and not exists (select 1 from visit_material_events as corrections where corrections.reversal_of_id = accounted.id)), 0)';
 
     /**
      * Account an already-loaded event collection without further queries.
