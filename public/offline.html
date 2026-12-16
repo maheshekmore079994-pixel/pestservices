@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Offline - Nature Pest Services</title>
+        <meta name="theme-color" content="#1d3a2c" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <style>
+            :root {
+                color-scheme: light dark;
+            }
+            body {
+                margin: 0;
+                min-height: 100vh;
+                display: grid;
+                place-items: center;
+                font-family: 'Instrument Sans', system-ui, sans-serif;
+                background: #1d3a2c;
+                color: #f4f1e8;
+            }
+            main {
+                max-width: 32rem;
+                padding: 2.5rem 1.75rem;
+                text-align: center;
+            }
+            .seal {
+                width: 3.5rem;
+                height: 3.5rem;
+                margin: 0 auto 1.25rem;
+                border-radius: 1rem;
+                display: grid;
+                place-items: center;
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(255, 255, 255, 0.15);
+            }
+            h1 {
+                font-family: 'Instrument Serif', Georgia, serif;
+                font-weight: 400;
+                font-size: 2.25rem;
+                line-height: 1.1;
+                margin: 0 0 0.75rem;
+            }
+            em {
+                color: #c8f55a;
+                font-style: italic;
+            }
+            p {
+                margin: 0 0 1rem;
+                line-height: 1.55;
+                color: rgba(244, 241, 232, 0.78);
+            }
+            button {
+                margin-top: 0.5rem;
+                padding: 0.75rem 1.25rem;
+                border-radius: 999px;
+                border: 0;
+                background: #c8f55a;
+                color: #16301f;
+                font: inherit;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            small {
+                display: block;
+                margin-top: 1.5rem;
+                font-size: 0.75rem;
+                color: rgba(244, 241, 232, 0.55);
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <div class="seal" aria-hidden="true">
+                <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#c8f55a"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            </div>
+            <h1>You are offline. <em>Your evidence is safe.</em></h1>
+            <p>
+                Pages you have not opened recently cannot load without a
+                connection. Anything you recorded in the field is encrypted in
+                this device's outbox and will be replayed, with server receipts,
+                as soon as the connection returns.
+            </p>
+            <button type="button" onclick="location.reload()">Try again</button>
+            <small>Nature Pest Services · Field Ledger</small>
+        </main>
+    </body>
+</html>

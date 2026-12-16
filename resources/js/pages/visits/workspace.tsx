@@ -18,6 +18,7 @@ import {
     UserRound,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -32,6 +33,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/lib/i18n';
+import { enqueue, type OutboxCommandType } from '@/lib/outbox';
 import {
     Select,
     SelectContent,
@@ -346,6 +348,12 @@ function statusTone(status: string) {
     return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300';
 }
 
+type OfflineCommand = {
+    type: OutboxCommandType;
+    label: string;
+    params?: Record<string, string>;
+};
+
 function useCommand() {
     const key = useRef(crypto.randomUUID());
     const busy = useRef(false);
@@ -355,43 +363,84 @@ function useCommand() {
         if (!busy.current) key.current = crypto.randomUUID();
         setError(null);
     };
+    const queueOffline = async (
+        offline: OfflineCommand,
+        payload: Record<string, unknown>,
+        capturedAt: string,
+        done?: () => void,
+    ) => {
+        await enqueue({
+            type: offline.type,
+            label: offline.label,
+            params: offline.params,
+            payload,
+            deviceCapturedAt: capturedAt,
+        });
+        key.current = crypto.randomUUID();
+        setError(null);
+        toast.info(
+            'No connection: saved to the encrypted outbox. It will be replayed with a server receipt when you are back online.',
+        );
+        done?.();
+    };
     const post = (
         url: string,
         data: Record<string, unknown>,
         done?: () => void,
+        offline?: OfflineCommand,
     ) => {
         if (busy.current) return;
         busy.current = true;
         setProcessing(true);
         setError(null);
-        router.post(
-            url,
-            {
-                ...data,
-                idempotency_key: key.current,
-                device_captured_at: new Date().toISOString(),
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    key.current = crypto.randomUUID();
-                    setError(null);
-                    done?.();
-                },
-                onError: (errors) => {
-                    setError(
-                        Object.values(errors).find(
-                            (message): message is string =>
-                                typeof message === 'string' && message !== '',
-                        ) ?? 'The action could not be saved.',
-                    );
-                },
-                onFinish: () => {
+        const capturedAt = new Date().toISOString();
+        const payload = {
+            ...data,
+            idempotency_key: key.current,
+            device_captured_at: capturedAt,
+        };
+        if (offline && typeof navigator !== 'undefined' && !navigator.onLine) {
+            void queueOffline(offline, payload, capturedAt, done).finally(
+                () => {
                     busy.current = false;
                     setProcessing(false);
                 },
+            );
+            return;
+        }
+        let settled = false;
+        router.post(url, payload, {
+            preserveScroll: true,
+            onSuccess: () => {
+                settled = true;
+                key.current = crypto.randomUUID();
+                setError(null);
+                done?.();
             },
-        );
+            onError: (errors) => {
+                settled = true;
+                setError(
+                    Object.values(errors).find(
+                        (message): message is string =>
+                            typeof message === 'string' && message !== '',
+                    ) ?? 'The action could not be saved.',
+                );
+            },
+            onFinish: () => {
+                busy.current = false;
+                setProcessing(false);
+                if (settled) return;
+                // Neither success nor validation error: the request never reached
+                // the server. Keep the command instead of losing it.
+                if (offline) {
+                    void queueOffline(offline, payload, capturedAt, done);
+                } else {
+                    setError(
+                        'The server could not be reached. Check the connection and retry.',
+                    );
+                }
+            },
+        });
     };
     return { post, processing, reset, error };
 }
@@ -653,6 +702,11 @@ function EvidenceDialog({ visit }: { visit: VisitRow }) {
                                         evidence: commandEvidence(draft),
                                     },
                                     () => setOpen(false),
+                                    {
+                                        type: 'service_visits.submit',
+                                        label: `Submit evidence `,
+                                        params: { visit: visit.id ?? '' },
+                                    },
                                 )
                             }
                         >
@@ -1016,10 +1070,15 @@ function VisitCard({
             (permissions.takeover === true && !row.technician.active));
     const command = useCommand();
     const start = () =>
-        command.post('/service-visits/start', {
-            work_order_id: row.workOrderId,
-            reason: 'Technician arrived and began the assigned service.',
-        });
+        command.post(
+            '/service-visits/start',
+            {
+                work_order_id: row.workOrderId,
+                reason: 'Technician arrived and began the assigned service.',
+            },
+            undefined,
+            { type: 'service_visits.start', label: `Start visit ` },
+        );
     const complete = () =>
         command.post(`/service-visits/${row.id}/complete`, {
             reason: 'Evidence, materials, and document custody independently verified.',

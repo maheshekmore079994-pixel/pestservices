@@ -15,6 +15,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceSiteController;
 use App\Http\Controllers\ServiceVisitController;
 use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\SyncController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\VisitMaterialController;
 use App\Http\Controllers\WorkOrderController;
@@ -96,6 +97,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::post('reports/exports', [ReportController::class, 'export'])->name('reports.exports.store');
     Route::get('reports/exports/{exportJob}', [ReportController::class, 'download'])->name('reports.exports.download');
+    Route::post('sync', [SyncController::class, 'replay'])->name('sync.replay');
+    Route::get('sync/receipts', [SyncController::class, 'receipts'])->name('sync.receipts');
+    Route::post('sync/devices/{device}/revoke', [SyncController::class, 'revokeDevice'])->name('sync.devices.revoke');
 });
 
 require __DIR__.'/settings.php';

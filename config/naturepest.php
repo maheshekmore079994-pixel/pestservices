@@ -24,4 +24,9 @@ return [
         'clamav_binary' => env('NATUREPEST_CLAMAV_BINARY', 'clamdscan'),
         'scan_timeout_seconds' => 30,
     ],
+    'sync' => [
+        'max_batch_size' => 50,
+        'max_clock_skew_minutes' => 5,
+        'max_age_hours' => (int) env('NATUREPEST_SYNC_MAX_AGE_HOURS', 72),
+    ],
 ];

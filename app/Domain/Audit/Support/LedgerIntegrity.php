@@ -38,6 +38,7 @@ final class LedgerIntegrity
         'service_visit_versions' => ['parent' => 'service_visits', 'column' => 'service_visit_id'],
         'appointment_status_history' => ['parent' => 'appointments', 'column' => 'appointment_id'],
         'visit_attachments' => ['parent' => 'service_visits', 'column' => 'service_visit_id'],
+        'sync_receipts' => null,
     ];
 
     /**

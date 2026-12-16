@@ -276,3 +276,25 @@ Mandatory next gates:
 - Record package-unit conversion evidence before production deployment.
 - Deliver the finance ledger (estimates, invoices, receipts, payments, expenses, period locks).
 - Run a ClamAV-backed upload rehearsal on the staging host; only the heuristic engine is exercised by automated tests.
+
+## 2026-12-16 - encrypted offline outbox, replay receipts, and installable shell
+
+Completed in this run:
+
+- Added `device_registrations` (projection) and the trigger-protected `sync_receipts` ledger; included receipts in the audit pack and integrity verification.
+- Added `ReplayCommandBatch` and `POST /sync`: per-command validation with the online FormRequest rules and permission, execution through the existing domain actions, capture-time controls (clock skew rejected, stale commands become conflicts), duplicate suppression, tampered command-id detection, device registration and revocation (`team.roles.manage`), receipts listing for the current user, and audit events with source `offline_sync`.
+- Added the client outbox (`lib/outbox.ts`): IndexedDB storage encrypted with a non-extractable AES-GCM key, device id, batch replay with CSRF, reconciliation of queue entries against receipts, and a conflict queue that stays until dismissed.
+- Added `useOutbox` and the header `SyncIndicator` (online/offline, pending count, conflicts, manual sync, receipt ids, dismiss with audit note) and made visit start and evidence submission queue offline or on network failure.
+- Added the installable shell: web manifest with brand icons and field shortcuts, meta tags, production-only service worker (shell cache plus offline fallback page, never caching sync, attachments, exports, or writes).
+- Recorded the decision in ADR 0007 and findings in the learning log.
+
+Verification:
+
+- New tests: batch replay applies start and submit through the lifecycle with one receipt each, identical replay returns the same receipts without side effects, tampered command id is refused and audited without a duplicate receipt, missing capture time and clock-ahead commands rejected, stale commands become conflicts, invalid payload rejected, unknown command type fails validation, revoke requires administrator permission and refuses later batches with 403, receipts endpoint is scoped to the user, raw and model updates on receipts are blocked.
+- Not verified here: real-device behaviour (flaky radio, background suspension, storage eviction, installed-app lifecycle). This remains a required field rehearsal before offline completion is claimed.
+
+Mandatory next gates:
+
+- Run the real-device offline rehearsal (airplane mode start/submit, reconnect replay, device revocation) on Android and iOS and record the results.
+- Record package-unit conversion evidence before production deployment.
+- Deliver the finance ledger (estimates, invoices, receipts, payments, expenses, period locks).

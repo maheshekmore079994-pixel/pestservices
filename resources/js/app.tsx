@@ -38,3 +38,14 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// Install the app-shell service worker in production builds only. Offline
+// command queuing lives in the page (lib/outbox.ts), so the worker is
+// purely a cache for the shell and an offline fallback page.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+            // Registration failure must never break the application.
+        });
+    });
+}
