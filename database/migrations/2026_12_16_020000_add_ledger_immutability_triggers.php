@@ -3,6 +3,7 @@
 use App\Domain\Audit\Support\LedgerIntegrity;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -15,8 +16,11 @@ return new class extends Migration
             return;
         }
 
-        LedgerIntegrity::apply($connection, LedgerIntegrity::dropStatements($driver));
-        LedgerIntegrity::apply($connection, LedgerIntegrity::createStatements($driver));
+        // Ledgers introduced by later migrations install their own triggers when they are created.
+        $present = array_values(array_filter(LedgerIntegrity::ledgerTables(), fn (string $table): bool => Schema::hasTable($table)));
+
+        LedgerIntegrity::apply($connection, LedgerIntegrity::dropStatements($driver, $present));
+        LedgerIntegrity::apply($connection, LedgerIntegrity::createStatements($driver, $present));
     }
 
     public function down(): void

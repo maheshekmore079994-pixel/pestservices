@@ -1,13 +1,16 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
+    Camera,
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
     ClipboardCheck,
     Clock3,
     FileCheck2,
+    FileText,
     MapPin,
+    Paperclip,
     Play,
     RotateCcw,
     Search,
@@ -61,6 +64,26 @@ export type VisitRow = {
     evidenceHash?: string | null;
     materials: { total: number; open: number };
     documents: { total: number; open: number };
+    attachments: AttachmentRow[];
+};
+
+export type AttachmentRow = {
+    id: string;
+    kind: string;
+    name: string;
+    mimeType: string;
+    sizeBytes: number;
+    sha256: string;
+    width: number | null;
+    height: number | null;
+    caption: string | null;
+    capturedAt: string | null;
+    uploadedAt: string;
+    uploadedBy: string;
+    scanEngine: string;
+    supersedesId: string | null;
+    supersededById: string | null;
+    url: string;
 };
 
 export type VisitWorkspaceProps = {
@@ -733,6 +756,245 @@ function ReviewDialog({ visit }: { visit: VisitRow }) {
     );
 }
 
+const attachmentKinds: [string, string][] = [
+    ['photo_before', 'Photo · before'],
+    ['photo_after', 'Photo · after'],
+    ['photo_issue', 'Photo · issue found'],
+    ['signature', 'Customer signature'],
+    ['document', 'Document (PDF)'],
+];
+
+function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function AttachmentPanel({
+    visit,
+    canUpload,
+}: {
+    visit: VisitRow;
+    canUpload: boolean;
+}) {
+    const { locale } = useTranslation();
+    const command = useCommand();
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [kind, setKind] = useState('photo_before');
+    const [caption, setCaption] = useState('');
+    const [file, setFile] = useState<File | null>(null);
+    const [replacing, setReplacing] = useState<string | null>(null);
+    const attachments = visit.attachments ?? [];
+    const current = attachments.filter((item) => !item.supersededById);
+    const superseded = attachments.length - current.length;
+
+    if (!canUpload && attachments.length === 0) return null;
+
+    const upload = () => {
+        if (!file || !visit.id) return;
+        command.post(
+            `/service-visits/${visit.id}/attachments`,
+            {
+                file,
+                kind,
+                caption: caption.trim() === '' ? null : caption.trim(),
+                supersedes_id: replacing,
+            },
+            () => {
+                setFile(null);
+                setCaption('');
+                setReplacing(null);
+                if (inputRef.current) inputRef.current.value = '';
+            },
+        );
+    };
+
+    return (
+        <div className="border-t bg-muted/10 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-xs font-semibold">
+                    <Camera className="size-4 text-primary" />
+                    Photo & document evidence
+                    <Badge variant="outline" className="tabular">
+                        {current.length}
+                    </Badge>
+                    {superseded > 0 && (
+                        <span className="text-muted-foreground">
+                            · {superseded} replaced
+                        </span>
+                    )}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                    Each file is sniffed, scanned, SHA-256 fingerprinted, and
+                    sealed into the submitted evidence hash.
+                </p>
+            </div>
+            {attachments.length > 0 && (
+                <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                    {attachments.map((item) => (
+                        <li
+                            key={item.id}
+                            className={`group relative overflow-hidden rounded-lg border bg-card ${
+                                item.supersededById ? 'opacity-50' : ''
+                            }`}
+                        >
+                            <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block"
+                            >
+                                {item.mimeType.startsWith('image/') ? (
+                                    <img
+                                        src={item.url}
+                                        alt={item.caption ?? item.name}
+                                        loading="lazy"
+                                        className="aspect-[4/3] w-full object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex aspect-[4/3] items-center justify-center bg-muted">
+                                        <FileText className="size-8 text-muted-foreground" />
+                                    </div>
+                                )}
+                            </a>
+                            <div className="space-y-0.5 p-2 text-[11px]">
+                                <p className="flex items-center justify-between gap-1 font-semibold">
+                                    <span className="truncate">
+                                        {readable(item.kind)}
+                                    </span>
+                                    {item.supersededById ? (
+                                        <Badge
+                                            variant="outline"
+                                            className="px-1 py-0 text-[9px]"
+                                        >
+                                            replaced
+                                        </Badge>
+                                    ) : null}
+                                </p>
+                                {item.caption && (
+                                    <p className="truncate text-muted-foreground">
+                                        {item.caption}
+                                    </p>
+                                )}
+                                <p className="truncate text-muted-foreground">
+                                    {dateTime(
+                                        item.capturedAt ?? item.uploadedAt,
+                                        locale,
+                                    )}{' '}
+                                    · {formatBytes(item.sizeBytes)}
+                                </p>
+                                <p
+                                    className="truncate font-mono text-[10px] text-muted-foreground"
+                                    title={item.sha256}
+                                >
+                                    sha {item.sha256.slice(0, 16)}…
+                                </p>
+                                {canUpload && !item.supersededById && (
+                                    <button
+                                        type="button"
+                                        className="text-[10px] text-primary underline-offset-2 hover:underline"
+                                        onClick={() => {
+                                            setReplacing(item.id);
+                                            setKind(item.kind);
+                                            inputRef.current?.focus();
+                                        }}
+                                    >
+                                        Replace with retake
+                                    </button>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {canUpload && (
+                <div className="mt-3 grid gap-2 rounded-lg border bg-background p-3 sm:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                    <div className="grid gap-1.5">
+                        <Label className="text-xs">Kind</Label>
+                        <Select value={kind} onValueChange={setKind}>
+                            <SelectTrigger className="min-h-10 w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {attachmentKinds.map(([value, label]) => (
+                                    <SelectItem key={value} value={value}>
+                                        {label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label
+                            htmlFor={`attachment-file-${visit.id}`}
+                            className="text-xs"
+                        >
+                            {replacing
+                                ? 'Retake file'
+                                : 'Capture or choose file'}
+                        </Label>
+                        <Input
+                            ref={inputRef}
+                            id={`attachment-file-${visit.id}`}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            capture="environment"
+                            className="min-h-10 file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:text-xs"
+                            onChange={(event) =>
+                                setFile(event.target.files?.[0] ?? null)
+                            }
+                        />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label
+                            htmlFor={`attachment-caption-${visit.id}`}
+                            className="text-xs"
+                        >
+                            Caption (optional)
+                        </Label>
+                        <Input
+                            id={`attachment-caption-${visit.id}`}
+                            value={caption}
+                            maxLength={500}
+                            placeholder="Where and what this shows"
+                            className="min-h-10"
+                            onChange={(event) => setCaption(event.target.value)}
+                        />
+                    </div>
+                    <Button
+                        className="min-h-10"
+                        disabled={!file || command.processing}
+                        onClick={upload}
+                    >
+                        <Paperclip />{' '}
+                        {command.processing
+                            ? 'Sealing…'
+                            : replacing
+                              ? 'Attach retake'
+                              : 'Attach'}
+                    </Button>
+                    {replacing && (
+                        <p className="text-[11px] text-muted-foreground sm:col-span-4">
+                            This upload replaces an earlier file. The original
+                            stays on record as superseded.{' '}
+                            <button
+                                type="button"
+                                className="underline"
+                                onClick={() => setReplacing(null)}
+                            >
+                                Cancel replacement
+                            </button>
+                        </p>
+                    )}
+                    <div className="sm:col-span-4">
+                        <CommandError message={command.error} />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 function VisitCard({
     row,
     mode,
@@ -878,6 +1140,16 @@ function VisitCard({
                         <CommandError message={command.error} />
                     </div>
                 </div>
+                <AttachmentPanel
+                    visit={row}
+                    canUpload={
+                        mode === 'field' &&
+                        canSubmitEvidence &&
+                        ['in_progress', 'correction_required'].includes(
+                            row.status,
+                        )
+                    }
+                />
                 {row.evidence &&
                     ['submitted', 'reviewed', 'completed'].includes(
                         row.status,

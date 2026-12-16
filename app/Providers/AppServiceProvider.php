@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domain\Visits\Contracts\AttachmentScanner;
+use App\Domain\Visits\Support\ClamAvAttachmentScanner;
+use App\Domain\Visits\Support\HeuristicAttachmentScanner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +18,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(AttachmentScanner::class, fn (): AttachmentScanner => match ((string) config('naturepest.attachments.scanner', 'heuristic')) {
+            'clamav' => $this->app->make(ClamAvAttachmentScanner::class),
+            default => $this->app->make(HeuristicAttachmentScanner::class),
+        });
     }
 
     /**

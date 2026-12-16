@@ -59,6 +59,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('service-visits/{visit}/submit', [ServiceVisitController::class, 'submit'])->name('service-visits.submit');
     Route::post('service-visits/{visit}/review', [ServiceVisitController::class, 'review'])->name('service-visits.review');
     Route::post('service-visits/{visit}/complete', [ServiceVisitController::class, 'complete'])->name('service-visits.complete');
+    Route::post('service-visits/{visit}/attachments', [ServiceVisitController::class, 'storeAttachment'])->name('service-visits.attachments.store');
+    Route::get('visit-attachments/{attachment}', [ServiceVisitController::class, 'showAttachment'])->name('visit-attachments.show');
     Route::get('visit-materials', [VisitMaterialController::class, 'index'])->name('visit-materials.index');
     Route::post('visit-material-allocations', [VisitMaterialController::class, 'issue'])->name('visit-material-allocations.store');
     Route::post('visit-material-allocations/{allocation}/outcomes', [VisitMaterialController::class, 'outcome'])->name('visit-material-allocations.outcomes.store');

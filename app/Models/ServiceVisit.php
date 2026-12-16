@@ -70,6 +70,12 @@ class ServiceVisit extends Model
         return $this->hasMany(ServiceVisitEvent::class);
     }
 
+    /** @return HasMany<VisitAttachment, $this> */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(VisitAttachment::class)->orderBy('uploaded_at');
+    }
+
     protected static function booted(): void
     {
         static::updating(function (): void {

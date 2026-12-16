@@ -253,3 +253,26 @@ Mandatory next gates:
 - Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
 - Record package-unit conversion evidence before production deployment.
 - Deliver the finance ledger (estimates, invoices, receipts, payments, expenses, period locks).
+
+## 2026-12-16 - attachment evidence with hashes, capture time, and content controls
+
+Completed in this run:
+
+- Added the append-only `visit_attachments` ledger (trigger-protected and tenant-checked like every other ledger) storing kind, original name, sniffed MIME type, size, SHA-256, dimensions, caption, device capture time, upload time, uploader, scan engine and findings, idempotency key, and an optional `supersedes_id` retake link.
+- Added `StoreVisitAttachment`: assigned-technician or takeover authorization, in-progress/correction-required status gate, size and per-visit limits, idempotent replay with fingerprint check, server-side MIME sniffing, pluggable scanning (`AttachmentScanner` with a built-in heuristic engine and a ClamAV adapter), content-addressed private storage with post-write hash verification, and audit events for accepted and refused files.
+- Sealed current attachments into the submitted evidence hash through an attachment manifest, so later swaps require a new revision.
+- Added permissioned, branch-scoped, audited viewing with `nosniff`, sandbox CSP, `no-store`, and `X-Content-SHA256` headers; images render inline, documents download.
+- Added the evidence panel to the visit workspace: thumbnail grid with kind, caption, capture time, size, hash prefix and replaced state, camera-first upload with kind and caption, retake flow, and inline server errors.
+- Included `visit_attachments` in the audit pack and the integrity verification.
+
+Verification:
+
+- New tests: content-addressed upload with manifest sealing, idempotent replay and fingerprint mismatch, post-submission upload refusal, audited scoped viewing; six hostile files (renamed script, HTML as PNG, JPEG/PHP polyglot, PDF with JavaScript, SVG, ZIP) refused with audit events and nothing written to storage; stranger and reviewer refusals, retake chain with single-replacement rule, append-only guard, cross-organization 404.
+- Full stack results recorded in the commit for this stage.
+
+Mandatory next gates:
+
+- Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
+- Record package-unit conversion evidence before production deployment.
+- Deliver the finance ledger (estimates, invoices, receipts, payments, expenses, period locks).
+- Run a ClamAV-backed upload rehearsal on the staging host; only the heuristic engine is exercised by automated tests.

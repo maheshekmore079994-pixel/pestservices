@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\ServiceVisit;
 use App\Models\ServiceVisitEvent;
 use App\Models\ServiceVisitVersion;
+use App\Models\VisitAttachment;
 use App\Models\VisitMaterialAllocation;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderEvent;
@@ -100,6 +101,7 @@ class ManageServiceVisitLifecycle
 
             $this->assertMaterialsReported($workOrder);
             $evidence = $this->validateEvidence($data['evidence'] ?? null, $visit);
+            $evidence['attachments'] = $this->attachmentManifest($visit);
             $evidenceHash = CommandFingerprint::make($evidence);
             $previous = $visit->current_version_id === null ? null : ServiceVisitVersion::query()->findOrFail($visit->current_version_id);
             $revision = $previous === null ? 1 : $previous->revision + 1;
@@ -335,6 +337,34 @@ class ManageServiceVisitLifecycle
                 throw new DomainException('Every issued material quantity needs a field outcome or exception report before visit submission.');
             }
         }
+    }
+
+    /**
+     * Current (non-superseded, clean) attachments become part of the hashed evidence
+     * so a later swap of a photo or signature changes the version hash.
+     *
+     * @return list<array{id: string, kind: string, sha256: string, mime_type: string, size_bytes: int, device_captured_at: string|null}>
+     */
+    private function attachmentManifest(ServiceVisit $visit): array
+    {
+        $manifest = $visit->attachments()
+            ->where('scan_status', 'clean')
+            ->whereDoesntHave('supersededBy')
+            ->orderBy('uploaded_at')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (VisitAttachment $attachment): array => [
+                'id' => $attachment->id,
+                'kind' => $attachment->kind,
+                'sha256' => $attachment->sha256,
+                'mime_type' => $attachment->mime_type,
+                'size_bytes' => $attachment->size_bytes,
+                'device_captured_at' => $attachment->device_captured_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
+        return array_values($manifest);
     }
 
     /** @return array<string, mixed> */

@@ -13,4 +13,15 @@ return [
         'LEGACY_SOURCE_DIRECTORY',
         storage_path('existing system/Material Excel Sheets'),
     ),
+    'attachments' => [
+        // 'heuristic' runs the built-in content controls; 'clamav' adds a local ClamAV daemon scan.
+        'scanner' => env('NATUREPEST_ATTACHMENT_SCANNER', 'heuristic'),
+        'disk' => env('NATUREPEST_ATTACHMENT_DISK', 'local'),
+        'max_bytes' => (int) env('NATUREPEST_ATTACHMENT_MAX_BYTES', 15 * 1024 * 1024),
+        'max_per_visit' => (int) env('NATUREPEST_ATTACHMENT_MAX_PER_VISIT', 60),
+        'max_image_pixels' => 50_000_000,
+        'allowed_mime_types' => ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+        'clamav_binary' => env('NATUREPEST_CLAMAV_BINARY', 'clamdscan'),
+        'scan_timeout_seconds' => 30,
+    ],
 ];

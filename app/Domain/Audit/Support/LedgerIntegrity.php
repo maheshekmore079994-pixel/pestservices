@@ -37,6 +37,7 @@ final class LedgerIntegrity
         'service_visit_events' => ['parent' => 'service_visits', 'column' => 'service_visit_id'],
         'service_visit_versions' => ['parent' => 'service_visits', 'column' => 'service_visit_id'],
         'appointment_status_history' => ['parent' => 'appointments', 'column' => 'appointment_id'],
+        'visit_attachments' => ['parent' => 'service_visits', 'column' => 'service_visit_id'],
     ];
 
     /**
@@ -62,17 +63,29 @@ final class LedgerIntegrity
         return array_keys(self::LEDGERS);
     }
 
+    /**
+     * @param  list<string>|null  $only
+     * @return array<string, array{parent: string, column: string}|null>
+     */
+    private static function ledgers(?array $only): array
+    {
+        return $only === null ? self::LEDGERS : array_intersect_key(self::LEDGERS, array_flip($only));
+    }
+
     public static function supports(string $driver): bool
     {
         return in_array($driver, ['sqlite', 'mysql', 'mariadb'], true);
     }
 
-    /** @return list<string> */
-    public static function createStatements(string $driver): array
+    /**
+     * @param  list<string>|null  $only  Restrict to these tables (used by later migrations that add a ledger).
+     * @return list<string>
+     */
+    public static function createStatements(string $driver, ?array $only = null): array
     {
         $statements = [];
 
-        foreach (self::LEDGERS as $table => $link) {
+        foreach (self::ledgers($only) as $table => $link) {
             foreach (['update', 'delete'] as $operation) {
                 $statements[] = self::immutabilityTrigger($driver, $table, $operation);
             }
@@ -97,12 +110,15 @@ final class LedgerIntegrity
         }
     }
 
-    /** @return list<string> */
-    public static function dropStatements(string $driver): array
+    /**
+     * @param  list<string>|null  $only
+     * @return list<string>
+     */
+    public static function dropStatements(string $driver, ?array $only = null): array
     {
         $statements = [];
 
-        foreach (self::LEDGERS as $table => $link) {
+        foreach (self::ledgers($only) as $table => $link) {
             $statements[] = "drop trigger if exists {$table}_immutable_update";
             $statements[] = "drop trigger if exists {$table}_immutable_delete";
             if ($link !== null) {

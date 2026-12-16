@@ -41,6 +41,7 @@ class BuildAuditPack
         'service_visit_events' => 'occurred_at',
         'service_visit_versions' => 'submitted_at',
         'appointment_status_history' => 'occurred_at',
+        'visit_attachments' => 'uploaded_at',
         'export_jobs' => 'created_at',
     ];
 
