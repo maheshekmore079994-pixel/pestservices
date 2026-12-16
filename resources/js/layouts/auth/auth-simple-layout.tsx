@@ -58,7 +58,7 @@ export default function AuthSimpleLayout({
                             <p className="mb-4 text-xs font-semibold tracking-[0.2em] text-lime-300 uppercase">
                                 Private operations workspace
                             </p>
-                            <h1 className="max-w-lg text-4xl leading-tight font-semibold tracking-tight xl:text-5xl">
+                            <h1 className="max-w-lg font-display text-5xl leading-[1.02] tracking-tight xl:text-6xl">
                                 Every service visit. Every item. Accounted for.
                             </h1>
                             <p className="mt-5 max-w-lg text-base leading-7 text-emerald-100/80">
@@ -125,7 +125,7 @@ export default function AuthSimpleLayout({
                             <div className="mb-4 flex size-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-900">
                                 <LockKeyhole className="size-5" />
                             </div>
-                            <h2 className="text-3xl font-semibold tracking-tight">
+                            <h2 className="font-display text-4xl tracking-tight">
                                 {title}
                             </h2>
                             <p className="mt-2 text-sm text-muted-foreground">

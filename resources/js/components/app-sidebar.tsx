@@ -17,7 +17,6 @@ import {
     Wrench,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -32,9 +31,22 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const footerNavItems: NavItem[] = [
-    { title: 'Evidence protected', href: '/reports', icon: ShieldCheck },
-];
+function LedgerSeal() {
+    return (
+        <div className="mx-2 mb-2 rounded-xl border border-sidebar-border bg-sidebar-accent/60 p-3 group-data-[collapsible=icon]:hidden">
+            <div className="flex items-center gap-2">
+                <ShieldCheck className="size-4 text-sidebar-primary" />
+                <p className="text-xs font-semibold text-sidebar-foreground">
+                    Evidence protected
+                </p>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-4 text-sidebar-foreground/70">
+                Stock, visits, approvals and audit events are append-only.
+                Corrections link to the original, never overwrite it.
+            </p>
+        </div>
+    );
+}
 
 export function AppSidebar() {
     const authorization = usePage().props.authorization;
@@ -282,10 +294,7 @@ export function AppSidebar() {
                 <NavMain items={items} />
             </SidebarContent>
             <SidebarFooter>
-                <NavFooter
-                    items={modules.reports ? footerNavItems : []}
-                    className="mt-auto"
-                />
+                <LedgerSeal />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

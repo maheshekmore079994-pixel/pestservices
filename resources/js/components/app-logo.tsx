@@ -5,7 +5,7 @@ export default function AppLogo() {
 
     return (
         <>
-            <div className="flex aspect-square size-9 items-center justify-center overflow-hidden rounded-xl bg-emerald-100 ring-1 ring-emerald-200 dark:bg-emerald-950 dark:ring-emerald-800">
+            <div className="flex aspect-square size-9 items-center justify-center overflow-hidden rounded-xl bg-sidebar-primary/15 ring-1 ring-sidebar-primary/30">
                 <img
                     src="/brand/natu-mascot.png"
                     alt=""
@@ -13,10 +13,10 @@ export default function AppLogo() {
                 />
             </div>
             <div className="ml-1 grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold text-emerald-950 dark:text-emerald-50">
+                <span className="truncate font-semibold text-sidebar-foreground">
                     {currentOrganization?.name ?? name}
                 </span>
-                <span className="truncate text-[10px] font-medium tracking-[0.14em] text-emerald-700 uppercase dark:text-emerald-300">
+                <span className="truncate text-[10px] font-semibold tracking-[0.16em] text-sidebar-primary uppercase">
                     Service control
                 </span>
             </div>

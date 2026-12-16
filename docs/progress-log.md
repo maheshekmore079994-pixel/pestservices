@@ -199,3 +199,33 @@ Mandatory next gates:
 - Add attachment storage, capture/upload timestamps, hashes, malware controls, and review evidence.
 - Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
 - Demonstrate MySQL tenant-integrity/immutability controls, package-unit conversion evidence, representative rollback/restore, and an audit-pack export before production deployment.
+
+## 2026-12-16 - approved material corrections and Field Ledger design refresh
+
+Completed in this run:
+
+- Finished the post-reconciliation material correction gate: request, independent approve/reject, linked stock reversal and repost, barcode reversal and corrected terminal transition, replacement event with `reversal_of_id`, reconciliation reaffirmation, audit events, and two new granular permissions.
+- Excluded superseded outcomes from the quantity equation in the domain total, controller accounting, completion guard, and ready-to-reconcile count, and surfaced superseded/pending-approval evidence in the allocation timeline with request and decision dialogs.
+- Added a hostile test file for the correction chain: token and bulk corrections, chained corrections, three-party independence, missing permission, rejected requests, double decisions, open-allocation and same-outcome rejections, recalled stock forced into quarantine, cross-organization 404, and HTTP permission enforcement.
+- Introduced the "Field Ledger" visual system: warm paper surfaces, deep forest sidebar frame around an inset workspace, lime signal accent, Instrument Serif display headings, semantic `signal`/`ink` tokens, reusable `page-shell`, `eyebrow`, `stat-tile`, `hero-mesh`, `grain`, and `ruled` utilities, and a matched dark theme.
+- Redesigned the dashboard (greeting hero with live date, accent-barred metric tiles, ruled seven-day pulse chart, stacked monthly status bar, calendar-style upcoming visits, attention queue, evidence-chain card) with new English, Hindi, and Marathi labels.
+- Reworked the shell: sticky translucent header with date/organization pill and light/dark/system toggle, token-driven logo and avatar, and an "Evidence protected" seal replacing the external footer link.
+- Replaced the generic planned-module placeholder with a phase-aware page that lists delivery slices, the exit gate, and which prerequisites already exist.
+- Recorded the correction decision in ADR 0005 and the reusable findings in the learning log.
+
+Verification:
+
+- Backend: 186 tests, 1,120 assertions passed, including the six new correction tests.
+- PHP formatting and PHPStan: passed with zero errors.
+- Frontend formatting/lint and TypeScript: passed.
+- Production build: passed with `RAYON_NUM_THREADS=1`; Instrument Serif is bundled alongside Instrument Sans.
+- Clean QA migration and `BrowserDemoSeeder` (which chains the equipment, work-order, visit-execution, and legacy seeders): passed.
+- Headless Chrome render of login, dashboard (light, dark, 1440px, 390px, open mobile sidebar), inventory, visit materials, and finance: no console errors and no horizontal overflow.
+
+Mandatory next gates:
+
+- Consolidate the effective-outcome predicate into one query scope before building reports on visit material totals.
+- Add attachment storage, capture/upload timestamps, hashes, malware controls, and review evidence.
+- Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
+- Demonstrate MySQL tenant-integrity/immutability controls, package-unit conversion evidence, representative rollback/restore, and an audit-pack export before production deployment.
+- Seed a reconciled demo allocation so the correction request and decision dialogs appear in rendered QA, not only in tests.
