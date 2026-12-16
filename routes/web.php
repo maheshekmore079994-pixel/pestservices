@@ -11,6 +11,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\OrganizationSetupController;
 use App\Http\Controllers\PlannedModuleController;
 use App\Http\Controllers\Preferences\LocaleController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceSiteController;
 use App\Http\Controllers\ServiceVisitController;
 use App\Http\Controllers\StockMovementController;
@@ -90,7 +91,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('roles/{role}/archive', [AccessRoleController::class, 'archive'])->name('roles.archive');
     Route::get('activity', ActivityController::class)->name('activity.index');
     Route::get('finance', PlannedModuleController::class)->defaults('module', 'finance')->name('finance.index');
-    Route::get('reports', PlannedModuleController::class)->defaults('module', 'reports')->name('reports.index');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::post('reports/exports', [ReportController::class, 'export'])->name('reports.exports.store');
+    Route::get('reports/exports/{exportJob}', [ReportController::class, 'download'])->name('reports.exports.download');
 });
 
 require __DIR__.'/settings.php';

@@ -229,3 +229,27 @@ Mandatory next gates:
 - Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
 - Demonstrate MySQL tenant-integrity/immutability controls, package-unit conversion evidence, representative rollback/restore, and an audit-pack export before production deployment.
 - Seed a reconciled demo allocation so the correction request and decision dialogs appear in rendered QA, not only in tests.
+
+## 2026-12-16 - database immutability controls, restore rehearsal, and the reports workspace
+
+Completed in this run:
+
+- Added driver-aware database triggers (SQLite and MySQL/MariaDB) that reject `UPDATE`/`DELETE` on all twelve append-only ledger tables and reject inserts whose organization differs from the parent record, generated from a single `LedgerIntegrity` definition that also drives verification.
+- Added `naturepest:verify-integrity` (trigger presence, tenant boundaries, reversal links, balance-equals-movements, negative balances, reconciliation equation, visit version/hash) with human and `--json` output and non-zero exit on failure.
+- Added `naturepest:restore-rehearsal`, which compares a restored copy against the live ledgers by row count and primary-key SHA-256 and verifies the copy's integrity controls, plus `docs/runbooks/backup-restore.md` covering backup, rehearsal, deployment gating, least privilege, and audit-pack evidence.
+- Added sealed audit-pack exports: per-ledger CSVs for the period, stock snapshot, integrity verdict, hashed manifest, `export_jobs` ledger row with the pack hash, export and download audit events, permissioned and organization-scoped downloads with `X-Content-SHA256`, seven-day expiry, and one-year period limit.
+- Replaced the `/reports` placeholder with a Field Ledger workspace: period selector, material totals, technician variance, batch traceability, expiry watch, exception queues, live integrity verdict, and the export ledger with generate/download controls.
+- Centralized the effective-outcome predicate in `MaterialAccounting` (query scopes, literal SQL aggregate, and in-memory accounting) and used it across the domain, controllers, completion guard, and reports.
+- Recorded the decision in ADR 0006 and the reusable findings in the learning log.
+
+Verification:
+
+- New tests: ledger integrity (trigger presence, raw update/delete blocked, cross-tenant insert blocked, balance drift detected, missing trigger detected), audit-pack export (hash verification of every file, period filtering, permission/scope/expiry/audit of export and download, period validation), and restore rehearsal (faithful copy certified, incomplete copy refused, unknown connection fails cleanly).
+- Full stack results are recorded below once the complete run finishes.
+
+Mandatory next gates:
+
+- Add attachment storage, capture/upload timestamps, hashes, malware controls, and review evidence.
+- Add the encrypted offline outbox, conflict queue, device/replay controls, and real-device recovery tests before claiming offline completion.
+- Record package-unit conversion evidence before production deployment.
+- Deliver the finance ledger (estimates, invoices, receipts, payments, expenses, period locks).

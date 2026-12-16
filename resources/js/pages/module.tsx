@@ -44,6 +44,11 @@ const modulePlans: Record<string, Plan> = {
                 href: '/visits',
                 done: false,
             },
+            {
+                label: 'Sealed audit-pack exports',
+                href: '/reports#exports',
+                done: true,
+            },
         ],
     },
     reports: {
@@ -67,8 +72,8 @@ const modulePlans: Record<string, Plan> = {
             },
             {
                 label: 'Database-level immutability verification',
-                href: '/activity',
-                done: false,
+                href: '/reports#integrity',
+                done: true,
             },
         ],
     },

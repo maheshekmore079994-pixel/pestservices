@@ -25,11 +25,6 @@ class PlannedModuleController extends Controller
                 'title' => 'Finance',
                 'description' => 'Invoices, receipts, payments, expenses, settlements, and approvals.',
             ],
-            'reports' => [
-                'permission' => 'reports.view',
-                'title' => 'Reports & audit',
-                'description' => 'Traceability, variance, expiry, profitability, receivables, and evidence exports.',
-            ],
         ];
         $definition = $definitions[$module] ?? null;
 
