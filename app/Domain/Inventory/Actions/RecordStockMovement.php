@@ -155,6 +155,122 @@ class RecordStockMovement
         }, 3);
     }
 
+    /**
+     * Append the exact compensating entry for a posted movement. The original
+     * movement remains immutable and one movement can be reversed only once.
+     *
+     * @param  array{
+     *   organization_id: string,
+     *   stock_movement_id: string,
+     *   actor_id: int,
+     *   source_type: string,
+     *   source_id: string,
+     *   idempotency_key: string,
+     *   reason: string,
+     *   metadata?: array<string, mixed>|null
+     * } $data
+     */
+    public function reverse(array $data): StockMovement
+    {
+        return DB::transaction(function () use ($data): StockMovement {
+            Organization::query()->whereKey($data['organization_id'])->lockForUpdate()->firstOrFail();
+            $this->assertRequiredEvidence([...$data, 'movement_type' => 'reversal']);
+            $this->assertActorMembership($data['organization_id'], $data['actor_id']);
+
+            $original = StockMovement::query()
+                ->where('organization_id', $data['organization_id'])
+                ->whereKey($data['stock_movement_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+            $fingerprint = hash('sha256', json_encode([
+                'organization_id' => $data['organization_id'],
+                'stock_movement_id' => $original->id,
+                'actor_id' => $data['actor_id'],
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+                'reason' => $data['reason'],
+                'metadata' => $this->canonicalize($data['metadata'] ?? null),
+            ], JSON_THROW_ON_ERROR));
+            $existing = StockMovement::query()
+                ->where('organization_id', $data['organization_id'])
+                ->where('idempotency_key', $data['idempotency_key'])
+                ->first();
+            if ($existing !== null) {
+                if ($existing->request_fingerprint !== $fingerprint) {
+                    throw new DomainException('This idempotency key was already used for a different stock command.');
+                }
+
+                return $existing;
+            }
+            if ($original->movement_type === 'reversal') {
+                throw new DomainException('A reversal entry cannot itself be reversed.');
+            }
+            if (StockMovement::query()->where('reversal_of_id', $original->id)->exists()) {
+                throw new DomainException('This stock movement already has a compensating reversal.');
+            }
+
+            $locationIds = array_values(array_filter([$original->from_location_id, $original->to_location_id]));
+            $balances = $this->lockBalances(
+                $original->organization_id,
+                $original->product_id,
+                $original->product_batch_id,
+                $locationIds,
+            );
+            $quantity = BigDecimal::of((string) $original->quantity);
+
+            if ($original->to_location_id !== null) {
+                $source = $balances[$original->to_location_id];
+                $available = BigDecimal::of((string) $source->quantity);
+                if ($available->isLessThan($quantity)) {
+                    throw new DomainException('The original stock movement cannot be reversed because its destination stock is no longer available.');
+                }
+                $source->update(['quantity' => (string) $available->minus($quantity)]);
+            }
+            if ($original->from_location_id !== null) {
+                $destination = $balances[$original->from_location_id];
+                $destination->update([
+                    'quantity' => (string) BigDecimal::of((string) $destination->quantity)->plus($quantity),
+                ]);
+            }
+
+            $reversal = StockMovement::create([
+                'organization_id' => $original->organization_id,
+                'product_id' => $original->product_id,
+                'product_batch_id' => $original->product_batch_id,
+                'from_location_id' => $original->to_location_id,
+                'to_location_id' => $original->from_location_id,
+                'movement_type' => 'reversal',
+                'quantity' => (string) $quantity,
+                'unit_code' => $original->unit_code,
+                'occurred_at' => now(),
+                'actor_id' => $data['actor_id'],
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+                'reversal_of_id' => $original->id,
+                'idempotency_key' => $data['idempotency_key'],
+                'request_fingerprint' => $fingerprint,
+                'reason' => $data['reason'],
+                'metadata' => $data['metadata'] ?? null,
+            ]);
+            AuditEvent::create([
+                'organization_id' => $data['organization_id'],
+                'actor_id' => $data['actor_id'],
+                'action' => 'stock.movement.reversed',
+                'auditable_type' => StockMovement::class,
+                'auditable_id' => $reversal->id,
+                'idempotency_key' => hash('sha256', 'audit:'.$data['idempotency_key']),
+                'source' => 'service',
+                'metadata' => [
+                    'reversal_of_id' => $original->id,
+                    'source_type' => $data['source_type'],
+                    'source_id' => $data['source_id'],
+                ],
+            ]);
+
+            return $reversal;
+        }, 3);
+    }
+
     private function quantity(string|int $raw): BigDecimal
     {
         $value = (string) $raw;
@@ -291,8 +407,13 @@ class RecordStockMovement
             ->lockForUpdate()
             ->first();
 
+        $metadata = is_array($data['metadata'] ?? null) ? $data['metadata'] : [];
+        $isApprovedCorrection = $allocation !== null
+            && $allocation->status === 'reconciled'
+            && ($metadata['approved_visit_material_correction'] ?? false) === true;
+
         if ($allocation === null
-            || $allocation->status !== 'open'
+            || (! $isApprovedCorrection && $allocation->status !== 'open')
             || $allocation->issued_movement_id === null
             || $allocation->product_id !== $product->id
             || $allocation->product_batch_id !== ($data['product_batch_id'] ?? null)
@@ -300,8 +421,19 @@ class RecordStockMovement
             throw new DomainException('Restricted consumption must match an open issued allocation and its assigned technician.');
         }
 
-        if ($allocation->workOrder->primary_technician_id !== $data['actor_id']) {
-            $metadata = is_array($data['metadata'] ?? null) ? $data['metadata'] : [];
+        if ($isApprovedCorrection) {
+            $permissions = DB::table('organization_user')
+                ->where('organization_id', $data['organization_id'])
+                ->where('user_id', $data['actor_id'])
+                ->where('status', 'active')
+                ->value('permissions');
+            $permissions = is_string($permissions) ? json_decode($permissions, true) : $permissions;
+            if (! is_array($permissions)
+                || (! in_array('*', $permissions, true)
+                    && ! in_array('visit_materials.approve_correction', $permissions, true))) {
+                throw new DomainException('Corrected consumption requires material-correction approval authority.');
+            }
+        } elseif ($allocation->workOrder->primary_technician_id !== $data['actor_id']) {
             $permissions = DB::table('organization_user')
                 ->where('organization_id', $data['organization_id'])
                 ->where('user_id', $data['actor_id'])

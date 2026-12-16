@@ -65,6 +65,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('visit-material-adjustments/{adjustmentReport}/decision', [VisitMaterialController::class, 'decideAdjustment'])->name('visit-material-adjustments.decision');
     Route::post('visit-material-returns/{returnReport}/receive', [VisitMaterialController::class, 'receiveReturn'])->name('visit-material-returns.receive');
     Route::post('visit-material-allocations/{allocation}/reconcile', [VisitMaterialController::class, 'reconcile'])->name('visit-material-allocations.reconcile');
+    Route::post('visit-material-outcomes/{outcome}/corrections', [VisitMaterialController::class, 'requestCorrection'])->name('visit-material-outcomes.corrections.store');
+    Route::post('visit-material-corrections/{correctionRequest}/decision', [VisitMaterialController::class, 'decideCorrection'])->name('visit-material-corrections.decision');
     Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
     Route::post('inventory/products', [InventoryController::class, 'storeProduct'])->name('inventory.products.store');
     Route::put('inventory/products/{product}', [InventoryController::class, 'updateProduct'])->name('inventory.products.update');

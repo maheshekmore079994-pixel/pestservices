@@ -51,6 +51,10 @@ type EventRow = {
     actor: string;
     occurredAt: string | null;
     resolved: boolean;
+    effective: boolean;
+    correctionOfId: string | null;
+    correctionTargetType: string | null;
+    destinationLocationId: string | null;
 };
 type Allocation = {
     id: string;
@@ -121,6 +125,8 @@ type Props = {
         approveLoss: boolean;
         approveAdjustment: boolean;
         reconcile: boolean;
+        requestCorrection: boolean;
+        approveCorrection: boolean;
     };
 };
 
@@ -878,6 +884,237 @@ function ExceptionDialog({
     );
 }
 
+const finalOutcomeTypes = [
+    'consumed',
+    'return_received',
+    'waste_approved',
+    'damage_approved',
+    'loss_approved',
+];
+
+function CorrectionRequestDialog({
+    event,
+    allocation,
+    options,
+}: {
+    event: EventRow;
+    allocation: Allocation;
+    options: Props['options'];
+}) {
+    const command = useCommand();
+    const [open, setOpen] = useState(false);
+    const alternatives = finalOutcomeTypes.filter(
+        (type) => type !== event.type,
+    );
+    const [type, setType] = useState(alternatives[0] ?? 'consumed');
+    const destinations = options.destinationLocations.filter(
+        (item) => item.branchId === allocation.workOrder.branchId,
+    );
+    const [destination, setDestination] = useState(destinations[0]?.id ?? '');
+    const [reason, setReason] = useState('');
+
+    return (
+        <>
+            <Button
+                size="sm"
+                variant="outline"
+                className="min-h-9"
+                onClick={() => setOpen(true)}
+            >
+                <Undo2 /> Request correction
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Request ledger correction</DialogTitle>
+                        <DialogDescription>
+                            The original {event.type.replaceAll('_', ' ')} entry
+                            remains permanent. A different authorized person
+                            must approve the linked stock and barcode
+                            reversal/repost. Quantity remains fixed at{' '}
+                            {event.quantity} {event.unitCode}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <CommandError message={command.error} />
+                    <div className="grid gap-4">
+                        <div className="grid gap-2">
+                            <Label>Correct final outcome</Label>
+                            <Select value={type} onValueChange={setType}>
+                                <SelectTrigger className="min-h-11 w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {alternatives.map((value) => (
+                                        <SelectItem key={value} value={value}>
+                                            {readable(value)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {type === 'return_received' && (
+                            <div className="grid gap-2">
+                                <Label>Return destination</Label>
+                                <Select
+                                    value={destination}
+                                    onValueChange={setDestination}
+                                >
+                                    <SelectTrigger className="min-h-11 w-full">
+                                        <SelectValue placeholder="Choose stock location" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {destinations.map((item) => (
+                                            <SelectItem
+                                                key={item.id}
+                                                value={item.id}
+                                            >
+                                                {item.code} · {item.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                        <div className="grid gap-2">
+                            <Label htmlFor={`correction-${event.id}`}>
+                                Correction evidence
+                            </Label>
+                            <textarea
+                                id={`correction-${event.id}`}
+                                rows={4}
+                                value={reason}
+                                onChange={(entry) =>
+                                    setReason(entry.target.value)
+                                }
+                                className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            disabled={
+                                reason.trim().length < 10 ||
+                                (type === 'return_received' && !destination) ||
+                                command.processing
+                            }
+                            onClick={() =>
+                                command.post(
+                                    `/visit-material-outcomes/${event.id}/corrections`,
+                                    {
+                                        corrected_event_type: type,
+                                        destination_location_id:
+                                            type === 'return_received'
+                                                ? destination
+                                                : null,
+                                        reason,
+                                    },
+                                    () => setOpen(false),
+                                )
+                            }
+                        >
+                            Send for approval
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+function CorrectionDecisionDialog({ event }: { event: EventRow }) {
+    const command = useCommand();
+    const [open, setOpen] = useState(false);
+    const [decision, setDecision] = useState('approved');
+    const [reason, setReason] = useState('');
+
+    return (
+        <>
+            <Button size="sm" className="min-h-9" onClick={() => setOpen(true)}>
+                <ShieldCheck /> Review correction
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Independent correction decision
+                        </DialogTitle>
+                        <DialogDescription>
+                            Proposed outcome:{' '}
+                            {readable(event.correctionTargetType ?? '')}.
+                            Approval atomically reverses the original stock and
+                            barcode evidence and posts the corrected outcome.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <CommandError message={command.error} />
+                    <div className="grid gap-4">
+                        <div className="grid gap-2">
+                            <Label>Decision</Label>
+                            <Select
+                                value={decision}
+                                onValueChange={setDecision}
+                            >
+                                <SelectTrigger className="min-h-11 w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="approved">
+                                        Approve and post
+                                    </SelectItem>
+                                    <SelectItem value="rejected">
+                                        Reject request
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor={`correction-decision-${event.id}`}>
+                                Decision evidence
+                            </Label>
+                            <textarea
+                                id={`correction-decision-${event.id}`}
+                                rows={4}
+                                value={reason}
+                                onChange={(entry) =>
+                                    setReason(entry.target.value)
+                                }
+                                className="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            disabled={
+                                reason.trim().length < 10 || command.processing
+                            }
+                            onClick={() =>
+                                command.post(
+                                    `/visit-material-corrections/${event.id}/decision`,
+                                    { decision, reason },
+                                    () => setOpen(false),
+                                )
+                            }
+                        >
+                            Record decision
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
 function AllocationCard({
     allocation,
     options,
@@ -1065,19 +1302,56 @@ function AllocationCard({
                             {allocation.events.map((event) => (
                                 <div
                                     key={event.id}
-                                    className="grid gap-1 border-l-2 border-emerald-500/40 pl-3 text-xs sm:grid-cols-[140px_1fr_auto]"
+                                    className={`grid gap-2 border-l-2 pl-3 text-xs sm:grid-cols-[150px_1fr_auto] ${event.effective ? 'border-emerald-500/40' : 'border-slate-400/40 opacity-65'}`}
                                 >
-                                    <span className="font-semibold">
-                                        {readable(event.type)}
-                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1">
+                                        <span className="font-semibold">
+                                            {readable(event.type)}
+                                        </span>
+                                        {!event.effective && (
+                                            <Badge variant="outline">
+                                                Superseded
+                                            </Badge>
+                                        )}
+                                        {event.type ===
+                                            'correction_requested' &&
+                                            !event.resolved && (
+                                                <Badge variant="outline">
+                                                    Pending approval
+                                                </Badge>
+                                            )}
+                                    </div>
                                     <span>
                                         {event.quantity} {event.unitCode} ·{' '}
                                         {event.reason}
                                     </span>
-                                    <span className="text-muted-foreground">
-                                        {event.actor} ·{' '}
-                                        {dateTime(event.occurredAt, locale)}
-                                    </span>
+                                    <div className="flex flex-col items-start gap-2 sm:items-end">
+                                        <span className="text-muted-foreground">
+                                            {event.actor} ·{' '}
+                                            {dateTime(event.occurredAt, locale)}
+                                        </span>
+                                        {permissions.requestCorrection &&
+                                            allocation.status ===
+                                                'reconciled' &&
+                                            event.effective &&
+                                            finalOutcomeTypes.includes(
+                                                event.type,
+                                            ) && (
+                                                <CorrectionRequestDialog
+                                                    event={event}
+                                                    allocation={allocation}
+                                                    options={options}
+                                                />
+                                            )}
+                                        {permissions.approveCorrection &&
+                                            event.type ===
+                                                'correction_requested' &&
+                                            !event.resolved && (
+                                                <CorrectionDecisionDialog
+                                                    event={event}
+                                                />
+                                            )}
+                                    </div>
                                 </div>
                             ))}
                         </div>

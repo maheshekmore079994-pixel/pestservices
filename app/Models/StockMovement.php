@@ -7,7 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use LogicException;
 
-/** @property Carbon $occurred_at */
+/**
+ * @property string $organization_id
+ * @property string $product_id
+ * @property string|null $product_batch_id
+ * @property string|null $from_location_id
+ * @property string|null $to_location_id
+ * @property string $movement_type
+ * @property numeric-string $quantity
+ * @property string $unit_code
+ * @property string|null $reversal_of_id
+ * @property Carbon $occurred_at
+ */
 class StockMovement extends Model
 {
     use HasUlids;

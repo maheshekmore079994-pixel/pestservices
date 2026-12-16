@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Domain\Inventory\Actions\ManageVisitMaterialAllocation;
 use App\Http\Requests\VisitMaterials\DecideVisitMaterialAdjustmentRequest;
+use App\Http\Requests\VisitMaterials\DecideVisitMaterialCorrectionRequest;
 use App\Http\Requests\VisitMaterials\DecideVisitMaterialLossRequest;
 use App\Http\Requests\VisitMaterials\IssueVisitMaterialRequest;
 use App\Http\Requests\VisitMaterials\ReceiveVisitMaterialReturnRequest;
 use App\Http\Requests\VisitMaterials\ReconcileVisitMaterialRequest;
 use App\Http\Requests\VisitMaterials\RecordVisitMaterialOutcomeRequest;
+use App\Http\Requests\VisitMaterials\RequestVisitMaterialCorrectionRequest;
 use App\Models\BarcodeToken;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -44,7 +46,9 @@ class VisitMaterialController extends Controller
             && ! $access->allows($user, 'visit_materials.receive_return')
             && ! $access->allows($user, 'visit_materials.approve_adjustment')
             && ! $access->allows($user, 'visit_materials.approve_loss')
-            && ! $access->allows($user, 'visit_materials.reconcile');
+            && ! $access->allows($user, 'visit_materials.reconcile')
+            && ! $access->allows($user, 'visit_materials.request_correction')
+            && ! $access->allows($user, 'visit_materials.approve_correction');
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(['all', 'open', 'reconciled', 'exceptions'])],
@@ -133,7 +137,7 @@ class VisitMaterialController extends Controller
                 ->map(fn (BarcodeToken $token) => ['id' => $token->id, 'name' => $token->code, 'code' => $token->code, 'productId' => $token->product_id])->values();
         }
 
-        if ($canReceiveReturn && ! $canIssue) {
+        if (($canReceiveReturn || $access->allows($user, 'visit_materials.request_correction')) && ! $canIssue) {
             $options['destinationLocations'] = StockLocation::query()
                 ->where('organization_id', $organizationId)
                 ->whereIn('branch_id', $branchIds)
@@ -153,7 +157,7 @@ class VisitMaterialController extends Controller
                 ->whereIn('event_type', ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'])
                 ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as decisions')
                     ->whereColumn('decisions.decision_of_id', 'visit_material_events.id')))
-            ->whereRaw("visit_material_allocations.issued_quantity = coalesce((select sum(accounted.quantity) from visit_material_events as accounted where accounted.visit_material_allocation_id = visit_material_allocations.id and accounted.event_type in ('consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved')), 0)")
+            ->whereRaw("visit_material_allocations.issued_quantity = coalesce((select sum(accounted.quantity) from visit_material_events as accounted where accounted.visit_material_allocation_id = visit_material_allocations.id and accounted.event_type in ('consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved') and not exists (select 1 from visit_material_events as corrections where corrections.reversal_of_id = accounted.id)), 0)")
             ->count();
 
         return Inertia::render('visit-materials/index', [
@@ -181,6 +185,8 @@ class VisitMaterialController extends Controller
                 'approveAdjustment' => $access->allows($user, 'visit_materials.approve_adjustment'),
                 'approveLoss' => $access->allows($user, 'visit_materials.approve_loss'),
                 'reconcile' => $access->allows($user, 'visit_materials.reconcile'),
+                'requestCorrection' => $access->allows($user, 'visit_materials.request_correction'),
+                'approveCorrection' => $access->allows($user, 'visit_materials.approve_correction'),
             ],
         ]);
     }
@@ -258,11 +264,46 @@ class VisitMaterialController extends Controller
         return back();
     }
 
+    public function requestCorrection(RequestVisitMaterialCorrectionRequest $request, string $outcome, ManageVisitMaterialAllocation $action): RedirectResponse
+    {
+        try {
+            $action->requestCorrection([
+                ...$request->validated(),
+                'organization_id' => $request->organizationId(),
+                'outcome_event_id' => $outcome,
+                'actor_id' => (int) $request->user()->id,
+            ]);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['correction' => $exception->getMessage()]);
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Material correction sent for independent approval.')]);
+
+        return back();
+    }
+
+    public function decideCorrection(DecideVisitMaterialCorrectionRequest $request, string $correctionRequest, ManageVisitMaterialAllocation $action): RedirectResponse
+    {
+        try {
+            $action->decideCorrection([
+                ...$request->validated(),
+                'organization_id' => $request->organizationId(),
+                'correction_request_event_id' => $correctionRequest,
+                'actor_id' => (int) $request->user()->id,
+            ]);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['correction_decision' => $exception->getMessage()]);
+        }
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Material correction decision recorded.')]);
+
+        return back();
+    }
+
     /** @return array<string, mixed> */
     private function allocationRow(VisitMaterialAllocation $allocation): array
     {
         $accounting = $this->allocationAccounting($allocation);
         $resolved = $allocation->events->pluck('decision_of_id')->filter()->all();
+        $superseded = $allocation->events->pluck('reversal_of_id')->filter()->all();
 
         return [
             'id' => $allocation->id, 'status' => $allocation->status,
@@ -290,7 +331,11 @@ class VisitMaterialController extends Controller
                 'id' => $event->id, 'type' => $event->event_type, 'quantity' => $event->quantity === null ? '' : (string) $event->quantity,
                 'unitCode' => $event->unit_code ?? $allocation->unit_code, 'reason' => $event->reason, 'actor' => $event->actor->name,
                 'occurredAt' => $event->occurred_at->toIso8601String(),
-                'resolved' => ! in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'], true) || in_array($event->id, $resolved, true),
+                'resolved' => ! in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported', 'correction_requested'], true) || in_array($event->id, $resolved, true),
+                'effective' => ! in_array($event->id, $superseded, true),
+                'correctionOfId' => $event->correction_of_id,
+                'correctionTargetType' => $event->event_type === 'correction_requested' ? ($event->metadata['corrected_event_type'] ?? null) : null,
+                'destinationLocationId' => $event->destination_location_id,
             ])->values(),
         ];
     }
@@ -300,10 +345,12 @@ class VisitMaterialController extends Controller
     {
         $accounted = BigDecimal::zero();
         $resolved = $allocation->events->pluck('decision_of_id')->filter()->all();
+        $superseded = $allocation->events->pluck('reversal_of_id')->filter()->all();
         $pending = 0;
 
         foreach ($allocation->events as $event) {
-            if (in_array($event->event_type, ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'], true)) {
+            if (in_array($event->event_type, ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'], true)
+                && ! in_array($event->id, $superseded, true)) {
                 $accounted = $accounted->plus((string) $event->quantity);
             }
             if (in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'], true) && ! in_array($event->id, $resolved, true)) {

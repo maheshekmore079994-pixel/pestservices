@@ -360,6 +360,251 @@ class ManageVisitMaterialAllocation
         }, 3);
     }
 
+    /** @param array<string, mixed> $data */
+    public function requestCorrection(array $data): VisitMaterialEvent
+    {
+        return DB::transaction(function () use ($data): VisitMaterialEvent {
+            Organization::query()->whereKey($data['organization_id'])->lockForUpdate()->firstOrFail();
+            $fingerprint = CommandFingerprint::make($this->fingerprintData($data));
+            if ($event = $this->existingEvent($data['organization_id'], $data['idempotency_key'], $fingerprint)) {
+                $this->authorization->assertAllowed($event->organization_id, $event->branch_id, $data['actor_id'], 'visit_materials.request_correction');
+
+                return $event;
+            }
+            $original = VisitMaterialEvent::query()
+                ->where('organization_id', $data['organization_id'])
+                ->whereKey($data['outcome_event_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+            $allocation = $this->lockedAllocation($original->organization_id, $original->visit_material_allocation_id);
+            $this->authorization->assertAllowed($allocation->organization_id, $allocation->branch_id, $data['actor_id'], 'visit_materials.request_correction');
+            $finalTypes = ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'];
+            if ($allocation->status !== 'reconciled' || ! in_array($original->event_type, $finalTypes, true)
+                || $original->stock_movement_id === null) {
+                throw new DomainException('Only a posted final outcome on a reconciled allocation can be corrected.');
+            }
+            if (VisitMaterialEvent::query()->where('reversal_of_id', $original->id)->exists()) {
+                throw new DomainException('Only the current effective material outcome can be corrected.');
+            }
+            $correctedType = (string) $data['corrected_event_type'];
+            if (! in_array($correctedType, $finalTypes, true) || $correctedType === $original->event_type) {
+                throw new DomainException('A correction must select a different final outcome.');
+            }
+            $destination = null;
+            if ($correctedType === 'return_received') {
+                $destination = $this->location($allocation->workOrder, (string) ($data['destination_location_id'] ?? ''));
+                if (! in_array($destination->type, ['warehouse', 'quarantine'], true)) {
+                    throw new DomainException('Corrected returns must enter a warehouse or quarantine location.');
+                }
+                if ($this->batchIsUnusable($allocation) && $destination->type !== 'quarantine') {
+                    throw new DomainException('Expired, recalled, or quarantined stock must return to quarantine.');
+                }
+            } elseif (! empty($data['destination_location_id'])) {
+                throw new DomainException('Only a corrected return accepts a destination location.');
+            }
+            $request = VisitMaterialEvent::create([
+                'organization_id' => $allocation->organization_id,
+                'branch_id' => $allocation->branch_id,
+                'work_order_id' => $allocation->work_order_id,
+                'visit_material_allocation_id' => $allocation->id,
+                'event_type' => 'correction_requested',
+                'quantity' => $original->quantity,
+                'unit_code' => $allocation->unit_code,
+                'destination_location_id' => $destination?->id,
+                'correction_of_id' => $original->id,
+                'actor_id' => $data['actor_id'],
+                'reason' => $data['reason'],
+                'idempotency_key' => $data['idempotency_key'],
+                'request_fingerprint' => $fingerprint,
+                'device_captured_at' => $data['device_captured_at'] ?? null,
+                'occurred_at' => now(),
+                'metadata' => ['corrected_event_type' => $correctedType],
+            ]);
+            $this->audit($allocation, $data['actor_id'], 'visit_material.correction_requested', $data['idempotency_key'], $request->id);
+
+            return $request;
+        }, 3);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function decideCorrection(array $data): VisitMaterialEvent
+    {
+        return DB::transaction(function () use ($data): VisitMaterialEvent {
+            Organization::query()->whereKey($data['organization_id'])->lockForUpdate()->firstOrFail();
+            $fingerprint = CommandFingerprint::make($this->fingerprintData($data));
+            if ($event = $this->existingEvent($data['organization_id'], $data['idempotency_key'], $fingerprint)) {
+                $this->authorization->assertAllowed($event->organization_id, $event->branch_id, $data['actor_id'], 'visit_materials.approve_correction');
+
+                return $event;
+            }
+            $request = VisitMaterialEvent::query()
+                ->where('organization_id', $data['organization_id'])
+                ->whereKey($data['correction_request_event_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+            if ($request->event_type !== 'correction_requested'
+                || $request->correction_of_id === null
+                || VisitMaterialEvent::query()->where('decision_of_id', $request->id)->exists()) {
+                throw new DomainException('This material correction request is not pending a decision.');
+            }
+            $original = VisitMaterialEvent::query()
+                ->where('organization_id', $request->organization_id)
+                ->whereKey($request->correction_of_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $allocation = $this->lockedAllocation($request->organization_id, $request->visit_material_allocation_id);
+            $this->authorization->assertAllowed($allocation->organization_id, $allocation->branch_id, $data['actor_id'], 'visit_materials.approve_correction');
+            if ($data['actor_id'] === $request->actor_id || $data['actor_id'] === $original->actor_id) {
+                throw new DomainException('A correction must be approved by someone other than its requester and original outcome actor.');
+            }
+            if ($original->decision_of_id !== null) {
+                $reportedBy = VisitMaterialEvent::query()->whereKey($original->decision_of_id)->value('actor_id');
+                if ((int) $reportedBy === $data['actor_id']) {
+                    throw new DomainException('The original exception reporter cannot approve its correction.');
+                }
+            }
+            if ((string) $data['decision'] === 'rejected') {
+                $rejected = VisitMaterialEvent::create([
+                    'organization_id' => $allocation->organization_id,
+                    'branch_id' => $allocation->branch_id,
+                    'work_order_id' => $allocation->work_order_id,
+                    'visit_material_allocation_id' => $allocation->id,
+                    'event_type' => 'correction_rejected',
+                    'quantity' => $original->quantity,
+                    'unit_code' => $allocation->unit_code,
+                    'decision_of_id' => $request->id,
+                    'actor_id' => $data['actor_id'],
+                    'reason' => $data['reason'],
+                    'idempotency_key' => $data['idempotency_key'],
+                    'request_fingerprint' => $fingerprint,
+                    'device_captured_at' => $data['device_captured_at'] ?? null,
+                    'occurred_at' => now(),
+                ]);
+                $this->audit($allocation, $data['actor_id'], 'visit_material.correction_rejected', $data['idempotency_key'], $rejected->id);
+
+                return $rejected;
+            }
+            if ($allocation->status !== 'reconciled' || $original->stock_movement_id === null
+                || VisitMaterialEvent::query()->where('reversal_of_id', $original->id)->exists()) {
+                throw new DomainException('The material outcome is no longer an effective reconciled outcome.');
+            }
+
+            $correctedType = (string) ($request->metadata['corrected_event_type'] ?? '');
+            $replacementId = (string) str()->ulid();
+            $reversal = $this->movements->reverse([
+                'organization_id' => $allocation->organization_id,
+                'stock_movement_id' => $original->stock_movement_id,
+                'actor_id' => $data['actor_id'],
+                'source_type' => VisitMaterialEvent::class,
+                'source_id' => $replacementId,
+                'idempotency_key' => hash('sha256', 'visit-material-correction-reverse|'.$data['idempotency_key']),
+                'reason' => $data['reason'],
+                'metadata' => ['correction_request_event_id' => $request->id, 'original_event_id' => $original->id],
+            ]);
+            $movementType = match ($correctedType) {
+                'consumed' => 'consume',
+                'return_received' => 'return',
+                'waste_approved', 'damage_approved' => 'waste',
+                'loss_approved' => 'loss',
+                default => throw new DomainException('The correction request has an unsupported final outcome.'),
+            };
+            $replacementMovement = $this->movements->record([
+                'organization_id' => $allocation->organization_id,
+                'product_id' => $allocation->product_id,
+                'product_batch_id' => $allocation->product_batch_id,
+                'from_location_id' => $allocation->custody_location_id,
+                'to_location_id' => $correctedType === 'return_received' ? $request->destination_location_id : null,
+                'movement_type' => $movementType,
+                'quantity' => (string) $original->quantity,
+                'unit_code' => $allocation->unit_code,
+                'idempotency_key' => hash('sha256', 'visit-material-correction-repost|'.$data['idempotency_key']),
+                'actor_id' => $data['actor_id'],
+                'source_type' => VisitMaterialAllocation::class,
+                'source_id' => $allocation->id,
+                'reason' => $data['reason'],
+                'metadata' => [
+                    'approved_visit_material_correction' => true,
+                    'correction_request_event_id' => $request->id,
+                    'original_event_id' => $original->id,
+                    'reversal_movement_id' => $reversal->id,
+                    'replacement_event_id' => $replacementId,
+                ],
+            ]);
+
+            if ($allocation->barcode_token_id !== null) {
+                $originalScan = DB::table('barcode_scan_events')
+                    ->where('organization_id', $allocation->organization_id)
+                    ->where('barcode_token_id', $allocation->barcode_token_id)
+                    ->where('source_id', $original->id)
+                    ->orderByDesc('occurred_at')
+                    ->first();
+                if ($originalScan === null) {
+                    throw new DomainException('The original barcode outcome evidence could not be found.');
+                }
+                $barcodeStatus = match ($correctedType) {
+                    'consumed' => 'consumed',
+                    'return_received' => 'returned',
+                    'loss_approved' => 'lost',
+                    'waste_approved', 'damage_approved' => 'damaged',
+                };
+                $this->scans->correctTerminal([
+                    'organization_id' => $allocation->organization_id,
+                    'original_scan_event_id' => $originalScan->id,
+                    'to_status' => $barcodeStatus,
+                    'actor_id' => $data['actor_id'],
+                    'assigned_to' => $allocation->workOrder->primary_technician_id,
+                    'source_type' => VisitMaterialEvent::class,
+                    'source_id' => $replacementId,
+                    'idempotency_key' => hash('sha256', 'visit-material-correction-token|'.$data['idempotency_key']),
+                    'reason' => $data['reason'],
+                    'device_captured_at' => $data['device_captured_at'] ?? null,
+                    'metadata' => ['correction_request_event_id' => $request->id, 'original_event_id' => $original->id],
+                ]);
+            }
+
+            $replacement = VisitMaterialEvent::create([
+                'id' => $replacementId,
+                'organization_id' => $allocation->organization_id,
+                'branch_id' => $allocation->branch_id,
+                'work_order_id' => $allocation->work_order_id,
+                'visit_material_allocation_id' => $allocation->id,
+                'event_type' => $correctedType,
+                'quantity' => $original->quantity,
+                'unit_code' => $allocation->unit_code,
+                'destination_location_id' => $correctedType === 'return_received' ? $request->destination_location_id : null,
+                'stock_movement_id' => $replacementMovement->id,
+                'decision_of_id' => $request->id,
+                'reversal_of_id' => $original->id,
+                'actor_id' => $data['actor_id'],
+                'reason' => $data['reason'],
+                'idempotency_key' => $data['idempotency_key'],
+                'request_fingerprint' => $fingerprint,
+                'device_captured_at' => $data['device_captured_at'] ?? null,
+                'occurred_at' => now(),
+                'metadata' => ['reversal_movement_id' => $reversal->id, 'correction_request_event_id' => $request->id],
+            ]);
+            if (! $this->finalTotal($allocation)->isEqualTo(BigDecimal::of((string) $allocation->issued_quantity))) {
+                throw new DomainException('The corrected material outcomes no longer reconcile to the issued quantity.');
+            }
+            VisitMaterialEvent::create([
+                'organization_id' => $allocation->organization_id,
+                'branch_id' => $allocation->branch_id,
+                'work_order_id' => $allocation->work_order_id,
+                'visit_material_allocation_id' => $allocation->id,
+                'event_type' => 'reconciliation_reaffirmed',
+                'actor_id' => $data['actor_id'],
+                'reason' => $data['reason'],
+                'idempotency_key' => hash('sha256', 'visit-material-reaffirmed|'.$data['idempotency_key']),
+                'request_fingerprint' => CommandFingerprint::make(['replacement_event_id' => $replacement->id, 'issued_quantity' => (string) $allocation->issued_quantity]),
+                'occurred_at' => now(),
+                'metadata' => ['replacement_event_id' => $replacement->id, 'original_event_id' => $original->id, 'effective_total' => (string) $this->finalTotal($allocation)],
+            ]);
+            $this->audit($allocation, $data['actor_id'], 'visit_material.correction_applied', $data['idempotency_key'], $replacement->id);
+
+            return $replacement;
+        }, 3);
+    }
+
     private function lockedAllocation(string $organizationId, string $id): VisitMaterialAllocation
     {
         return VisitMaterialAllocation::query()->where('organization_id', $organizationId)->whereKey($id)
@@ -430,7 +675,10 @@ class ManageVisitMaterialAllocation
     {
         $total = BigDecimal::zero();
         foreach (VisitMaterialEvent::query()->where('visit_material_allocation_id', $allocation->id)
-            ->whereIn('event_type', ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'])->pluck('quantity') as $quantity) {
+            ->whereIn('event_type', ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'])
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as corrections')
+                ->whereColumn('corrections.reversal_of_id', 'visit_material_events.id'))
+            ->pluck('quantity') as $quantity) {
             $total = $total->plus((string) $quantity);
         }
 

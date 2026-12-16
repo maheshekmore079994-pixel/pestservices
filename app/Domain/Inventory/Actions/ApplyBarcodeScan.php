@@ -129,6 +129,143 @@ class ApplyBarcodeScan
         }, 3);
     }
 
+    /**
+     * Correct a terminal token projection without erasing the original scan.
+     * The first appended scan reverses the original terminal transition back
+     * to issued custody; the second appends the corrected terminal outcome.
+     *
+     * @param  array{
+     *   organization_id: string,
+     *   original_scan_event_id: string,
+     *   to_status: string,
+     *   actor_id: int,
+     *   assigned_to: int,
+     *   source_type: string,
+     *   source_id: string,
+     *   idempotency_key: string,
+     *   reason: string,
+     *   device_captured_at?: DateTimeInterface|string|null,
+     *   metadata?: array<string, mixed>|null
+     * } $data
+     */
+    public function correctTerminal(array $data): BarcodeScanEvent
+    {
+        return DB::transaction(function () use ($data): BarcodeScanEvent {
+            Organization::query()->whereKey($data['organization_id'])->lockForUpdate()->firstOrFail();
+            $this->assertEvidence([
+                'code' => 'correction',
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+                'idempotency_key' => $data['idempotency_key'],
+            ]);
+            $this->assertMember($data['organization_id'], $data['actor_id'], 'correction actor');
+            $this->assertMember($data['organization_id'], $data['assigned_to'], 'assigned custodian');
+
+            $original = BarcodeScanEvent::query()
+                ->where('organization_id', $data['organization_id'])
+                ->whereKey($data['original_scan_event_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+            $token = BarcodeToken::query()->whereKey($original->barcode_token_id)->lockForUpdate()->firstOrFail();
+            $target = (string) $data['to_status'];
+            if (! in_array($original->to_status, ['consumed', 'returned', 'damaged', 'lost'], true)
+                || ! in_array($target, ['consumed', 'returned', 'damaged', 'lost'], true)
+                || $target === $original->to_status) {
+                throw new DomainException('Barcode correction requires a different terminal outcome.');
+            }
+            if ($token->status !== $original->to_status) {
+                throw new DomainException('The barcode projection no longer matches the outcome being corrected.');
+            }
+            if (BarcodeScanEvent::query()->where('reversal_of_id', $original->id)->exists()) {
+                throw new DomainException('This barcode outcome already has a correction.');
+            }
+
+            $fingerprint = hash('sha256', json_encode([
+                'organization_id' => $data['organization_id'],
+                'original_scan_event_id' => $original->id,
+                'to_status' => $target,
+                'actor_id' => $data['actor_id'],
+                'assigned_to' => $data['assigned_to'],
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+                'reason' => $data['reason'],
+                'device_captured_at' => $this->normalizeCaptureTime($data['device_captured_at'] ?? null),
+                'metadata' => $data['metadata'] ?? null,
+            ], JSON_THROW_ON_ERROR));
+            $finalKey = hash('sha256', 'barcode-correction-final|'.$data['idempotency_key']);
+            $existing = BarcodeScanEvent::query()
+                ->where('organization_id', $data['organization_id'])
+                ->where('idempotency_key', $finalKey)
+                ->first();
+            if ($existing !== null) {
+                if ($existing->request_fingerprint !== $fingerprint) {
+                    throw new DomainException('This idempotency key was already used for a different barcode correction.');
+                }
+
+                return $existing;
+            }
+
+            $reverse = BarcodeScanEvent::create([
+                'organization_id' => $data['organization_id'],
+                'barcode_token_id' => $token->id,
+                'actor_id' => $data['actor_id'],
+                'from_status' => $token->status,
+                'to_status' => 'issued',
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+                'reversal_of_id' => $original->id,
+                'idempotency_key' => hash('sha256', 'barcode-correction-reverse|'.$data['idempotency_key']),
+                'request_fingerprint' => $fingerprint,
+                'device_captured_at' => $data['device_captured_at'] ?? null,
+                'occurred_at' => now(),
+                'metadata' => [...($data['metadata'] ?? []), 'reason' => $data['reason']],
+            ]);
+            $final = BarcodeScanEvent::create([
+                'organization_id' => $data['organization_id'],
+                'barcode_token_id' => $token->id,
+                'actor_id' => $data['actor_id'],
+                'from_status' => 'issued',
+                'to_status' => $target,
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+                'idempotency_key' => $finalKey,
+                'request_fingerprint' => $fingerprint,
+                'device_captured_at' => $data['device_captured_at'] ?? null,
+                'occurred_at' => now(),
+                'metadata' => [...($data['metadata'] ?? []), 'reason' => $data['reason'], 'reversal_scan_event_id' => $reverse->id],
+            ]);
+            $token->update([
+                'status' => $target,
+                'assigned_to' => $target === 'returned' ? null : $data['assigned_to'],
+                'last_scanned_at' => now(),
+                'consumed_at' => $target === 'consumed' ? now() : null,
+                'source_type' => $data['source_type'],
+                'source_id' => $data['source_id'],
+            ]);
+            AuditEvent::create([
+                'organization_id' => $data['organization_id'],
+                'actor_id' => $data['actor_id'],
+                'action' => 'barcode.transition.corrected',
+                'auditable_type' => BarcodeToken::class,
+                'auditable_id' => $token->id,
+                'idempotency_key' => hash('sha256', 'barcode-correction-audit|'.$data['idempotency_key']),
+                'source' => 'service',
+                'device_captured_at' => $data['device_captured_at'] ?? null,
+                'metadata' => [
+                    'original_scan_event_id' => $original->id,
+                    'reversal_scan_event_id' => $reverse->id,
+                    'replacement_scan_event_id' => $final->id,
+                    'from_status' => $original->to_status,
+                    'to_status' => $target,
+                    'source_type' => $data['source_type'],
+                    'source_id' => $data['source_id'],
+                ],
+            ]);
+
+            return $final;
+        }, 3);
+    }
+
     /** @param array<string, mixed> $data */
     private function assertEvidence(array $data): void
     {

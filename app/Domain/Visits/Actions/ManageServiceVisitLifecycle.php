@@ -328,10 +328,12 @@ class ManageServiceVisitLifecycle
 
         foreach ($allocations as $allocation) {
             $resolved = $allocation->events->pluck('decision_of_id')->filter()->all();
+            $superseded = $allocation->events->pluck('reversal_of_id')->filter()->all();
             $reported = BigDecimal::zero();
 
             foreach ($allocation->events as $event) {
-                if (in_array($event->event_type, ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'], true)
+                if ((in_array($event->event_type, ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'], true)
+                        && ! in_array($event->id, $superseded, true))
                     || (in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'], true)
                         && ! in_array($event->id, $resolved, true))) {
                     $reported = $reported->plus((string) $event->quantity);

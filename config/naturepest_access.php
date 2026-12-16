@@ -36,6 +36,8 @@ $permissions = [
     'visit_materials.approve_adjustment' => 'Approve or reject visit material waste and damage',
     'visit_materials.approve_loss' => 'Approve or reject visit material loss',
     'visit_materials.reconcile' => 'Reconcile visit material allocations',
+    'visit_materials.request_correction' => 'Request correction of a reconciled material outcome',
+    'visit_materials.approve_correction' => 'Approve or reject reconciled material corrections',
     'inventory.view' => 'View inventory',
     'inventory.products.create' => 'Create inventory products',
     'inventory.products.update' => 'Update inventory products',
@@ -88,6 +90,7 @@ return [
             'visits.view', 'visit_materials.view', 'visit_materials.issue',
             'visit_materials.receive_return', 'visit_materials.approve_adjustment',
             'visit_materials.approve_loss', 'visit_materials.reconcile',
+            'visit_materials.request_correction', 'visit_materials.approve_correction',
         ]],
         'technician' => ['label' => 'Technician', 'permissions' => [
             'appointments.view', 'appointments.dispatch', 'inventory.barcodes.lookup', 'equipment.view',

@@ -15,6 +15,8 @@ use LogicException;
  * @property int $actor_id
  * @property string $reason
  * @property string|null $decision_of_id
+ * @property string|null $correction_of_id
+ * @property string|null $reversal_of_id
  * @property array<string, mixed>|null $metadata
  * @property Carbon $occurred_at
  * @property User $actor
@@ -40,6 +42,18 @@ class VisitMaterialEvent extends Model
     public function decisionOf(): BelongsTo
     {
         return $this->belongsTo(self::class, 'decision_of_id');
+    }
+
+    /** @return BelongsTo<VisitMaterialEvent, $this> */
+    public function reversalOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reversal_of_id');
+    }
+
+    /** @return BelongsTo<VisitMaterialEvent, $this> */
+    public function correctionOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'correction_of_id');
     }
 
     /** @return BelongsTo<User, $this> */
