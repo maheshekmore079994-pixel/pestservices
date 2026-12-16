@@ -675,9 +675,7 @@ class ManageVisitMaterialAllocation
     {
         $total = BigDecimal::zero();
         foreach (VisitMaterialEvent::query()->where('visit_material_allocation_id', $allocation->id)
-            ->whereIn('event_type', ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'])
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as corrections')
-                ->whereColumn('corrections.reversal_of_id', 'visit_material_events.id'))
+            ->effectiveFinal()
             ->pluck('quantity') as $quantity) {
             $total = $total->plus((string) $quantity);
         }
@@ -703,9 +701,7 @@ class ManageVisitMaterialAllocation
     /** @return Builder<VisitMaterialEvent> */
     private function openExceptionQuery(VisitMaterialAllocation $allocation): Builder
     {
-        return VisitMaterialEvent::query()->where('visit_material_allocation_id', $allocation->id)
-            ->whereIn('event_type', ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'])
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as decisions')->whereColumn('decisions.decision_of_id', 'visit_material_events.id'));
+        return VisitMaterialEvent::query()->where('visit_material_allocation_id', $allocation->id)->unresolvedException();
     }
 
     private function assertTokenOutcome(VisitMaterialAllocation $allocation, BigDecimal $quantity): void

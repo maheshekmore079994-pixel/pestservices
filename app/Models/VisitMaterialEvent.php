@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domain\Inventory\Support\MaterialAccounting;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +32,24 @@ class VisitMaterialEvent extends Model
     protected function casts(): array
     {
         return ['device_captured_at' => 'datetime', 'occurred_at' => 'datetime', 'metadata' => 'array'];
+    }
+
+    /**
+     * @param  Builder<VisitMaterialEvent>  $query
+     * @return Builder<VisitMaterialEvent>
+     */
+    public function scopeEffectiveFinal(Builder $query): Builder
+    {
+        return MaterialAccounting::effectiveFinal($query);
+    }
+
+    /**
+     * @param  Builder<VisitMaterialEvent>  $query
+     * @return Builder<VisitMaterialEvent>
+     */
+    public function scopeUnresolvedException(Builder $query): Builder
+    {
+        return MaterialAccounting::unresolvedException($query);
     }
 
     /** @return BelongsTo<VisitMaterialAllocation, $this> */

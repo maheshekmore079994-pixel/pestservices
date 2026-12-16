@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Inventory\Actions\ManageVisitMaterialAllocation;
+use App\Domain\Inventory\Support\MaterialAccounting;
 use App\Http\Requests\VisitMaterials\DecideVisitMaterialAdjustmentRequest;
 use App\Http\Requests\VisitMaterials\DecideVisitMaterialCorrectionRequest;
 use App\Http\Requests\VisitMaterials\DecideVisitMaterialLossRequest;
@@ -70,10 +71,7 @@ class VisitMaterialController extends Controller
                 ->orWhereHas('batch', fn ($query) => $query->where('lot_number', 'like', "%{$search}%"))))
             ->when($branchId !== 'all', fn ($query) => $query->where('branch_id', $branchId))
             ->when(in_array($status, ['open', 'reconciled'], true), fn ($query) => $query->where('status', $status))
-            ->when($status === 'exceptions', fn ($query) => $query->where('status', 'open')->whereHas('events', fn ($query) => $query
-                ->whereIn('event_type', ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'])
-                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as decisions')
-                    ->whereColumn('decisions.decision_of_id', 'visit_material_events.id'))))
+            ->when($status === 'exceptions', fn ($query) => $query->where('status', 'open')->whereHas('events', fn ($query) => $query->unresolvedException()))
             ->with([
                 'product:id,sku,name,base_unit', 'batch:id,lot_number,expires_on,status',
                 'sourceLocation:id,code,name,type', 'custodyLocation:id,code,name,type,custodian_user_id',
@@ -153,11 +151,8 @@ class VisitMaterialController extends Controller
 
         $readyToReconcile = (clone $scope)
             ->where('status', 'open')
-            ->whereDoesntHave('events', fn ($query) => $query
-                ->whereIn('event_type', ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'])
-                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as decisions')
-                    ->whereColumn('decisions.decision_of_id', 'visit_material_events.id')))
-            ->whereRaw("visit_material_allocations.issued_quantity = coalesce((select sum(accounted.quantity) from visit_material_events as accounted where accounted.visit_material_allocation_id = visit_material_allocations.id and accounted.event_type in ('consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved') and not exists (select 1 from visit_material_events as corrections where corrections.reversal_of_id = accounted.id)), 0)")
+            ->whereDoesntHave('events', fn ($query) => $query->unresolvedException())
+            ->where(DB::raw('visit_material_allocations.issued_quantity'), '=', DB::raw(MaterialAccounting::effectiveTotalSql('visit_material_allocations.id')))
             ->count();
 
         return Inertia::render('visit-materials/index', [
@@ -171,10 +166,7 @@ class VisitMaterialController extends Controller
             'summary' => [
                 'total' => (clone $scope)->count(), 'open' => (clone $scope)->where('status', 'open')->count(),
                 'readyToReconcile' => $readyToReconcile, 'reconciled' => (clone $scope)->where('status', 'reconciled')->count(),
-                'exceptions' => (clone $scope)->where('status', 'open')->whereHas('events', fn ($query) => $query
-                    ->whereIn('event_type', ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'])
-                    ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('visit_material_events as decisions')
-                        ->whereColumn('decisions.decision_of_id', 'visit_material_events.id')))->count(),
+                'exceptions' => (clone $scope)->where('status', 'open')->whereHas('events', fn ($query) => $query->unresolvedException())->count(),
             ],
             'filters' => ['search' => $search, 'status' => $status, 'branchId' => $branchId],
             'options' => $options,
@@ -301,9 +293,9 @@ class VisitMaterialController extends Controller
     /** @return array<string, mixed> */
     private function allocationRow(VisitMaterialAllocation $allocation): array
     {
-        $accounting = $this->allocationAccounting($allocation);
-        $resolved = $allocation->events->pluck('decision_of_id')->filter()->all();
-        $superseded = $allocation->events->pluck('reversal_of_id')->filter()->all();
+        $accounting = MaterialAccounting::fromEvents($allocation->events);
+        $resolved = $accounting['resolvedIds'];
+        $superseded = $accounting['supersededIds'];
 
         return [
             'id' => $allocation->id, 'status' => $allocation->status,
@@ -325,40 +317,19 @@ class VisitMaterialController extends Controller
             'barcode' => $allocation->barcodeToken === null ? null : ['id' => $allocation->barcodeToken->id, 'code' => $allocation->barcodeToken->code, 'status' => $allocation->barcodeToken->status],
             'issuedQuantity' => (string) $allocation->issued_quantity, 'unitCode' => $allocation->unit_code,
             'issuedAt' => $allocation->issued_at->toIso8601String(), 'reconciledAt' => $allocation->reconciled_at?->toIso8601String(),
-            'accountedQuantity' => (string) $accounting['accounted'],
-            'remainingQuantity' => (string) BigDecimal::of((string) $allocation->issued_quantity)->minus($accounting['accounted']),
+            'accountedQuantity' => (string) $accounting['effective'],
+            'remainingQuantity' => (string) BigDecimal::of((string) $allocation->issued_quantity)->minus($accounting['effective']),
             'events' => $allocation->events->map(fn (VisitMaterialEvent $event) => [
                 'id' => $event->id, 'type' => $event->event_type, 'quantity' => $event->quantity === null ? '' : (string) $event->quantity,
                 'unitCode' => $event->unit_code ?? $allocation->unit_code, 'reason' => $event->reason, 'actor' => $event->actor->name,
                 'occurredAt' => $event->occurred_at->toIso8601String(),
-                'resolved' => ! in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported', 'correction_requested'], true) || in_array($event->id, $resolved, true),
+                'resolved' => ! in_array($event->event_type, MaterialAccounting::PENDING_DECISION_TYPES, true) || in_array($event->id, $resolved, true),
                 'effective' => ! in_array($event->id, $superseded, true),
                 'correctionOfId' => $event->correction_of_id,
                 'correctionTargetType' => $event->event_type === 'correction_requested' ? ($event->metadata['corrected_event_type'] ?? null) : null,
                 'destinationLocationId' => $event->destination_location_id,
             ])->values(),
         ];
-    }
-
-    /** @return array{accounted: BigDecimal, pending: int} */
-    private function allocationAccounting(VisitMaterialAllocation $allocation): array
-    {
-        $accounted = BigDecimal::zero();
-        $resolved = $allocation->events->pluck('decision_of_id')->filter()->all();
-        $superseded = $allocation->events->pluck('reversal_of_id')->filter()->all();
-        $pending = 0;
-
-        foreach ($allocation->events as $event) {
-            if (in_array($event->event_type, ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'], true)
-                && ! in_array($event->id, $superseded, true)) {
-                $accounted = $accounted->plus((string) $event->quantity);
-            }
-            if (in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'], true) && ! in_array($event->id, $resolved, true)) {
-                $pending++;
-            }
-        }
-
-        return ['accounted' => $accounted, 'pending' => $pending];
     }
 
     private function technicianIsActive(WorkOrder $order): bool

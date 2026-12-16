@@ -2,6 +2,7 @@
 
 namespace App\Domain\Visits\Actions;
 
+use App\Domain\Inventory\Support\MaterialAccounting;
 use App\Domain\Visits\Support\VisitCommandAuthorization;
 use App\Domain\WorkOrders\Support\CommandFingerprint;
 use App\Models\AppointmentStatusHistory;
@@ -327,18 +328,8 @@ class ManageServiceVisitLifecycle
             ->get();
 
         foreach ($allocations as $allocation) {
-            $resolved = $allocation->events->pluck('decision_of_id')->filter()->all();
-            $superseded = $allocation->events->pluck('reversal_of_id')->filter()->all();
-            $reported = BigDecimal::zero();
-
-            foreach ($allocation->events as $event) {
-                if ((in_array($event->event_type, ['consumed', 'return_received', 'waste_approved', 'damage_approved', 'loss_approved'], true)
-                        && ! in_array($event->id, $superseded, true))
-                    || (in_array($event->event_type, ['return_reported', 'loss_reported', 'waste_reported', 'damage_reported'], true)
-                        && ! in_array($event->id, $resolved, true))) {
-                    $reported = $reported->plus((string) $event->quantity);
-                }
-            }
+            $accounting = MaterialAccounting::fromEvents($allocation->events);
+            $reported = $accounting['effective']->plus($accounting['openExceptions']);
 
             if (! $reported->isEqualTo(BigDecimal::of((string) $allocation->issued_quantity))) {
                 throw new DomainException('Every issued material quantity needs a field outcome or exception report before visit submission.');
