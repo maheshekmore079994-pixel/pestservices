@@ -167,9 +167,12 @@ class HandleInertiaRequests extends Middleware
                     'roles' => ['manage' => $can('team.roles.manage')],
                 ],
                 'finance' => [
+                    'view' => $can('finance.view'),
                     'invoices' => ['manage' => $can('finance.invoices.manage')],
-                    'payments' => ['manage' => $can('finance.payments.manage')],
-                    'expenses' => ['manage' => $can('finance.expenses.manage')],
+                    'payments' => ['manage' => $can('finance.payments.manage'), 'collect' => $can('finance.payments.collect')],
+                    'expenses' => ['manage' => $can('finance.expenses.manage'), 'submit' => $can('finance.expenses.submit')],
+                    'cash' => ['settle' => $can('finance.cash.settle')],
+                    'periods' => ['lock' => $can('finance.periods.lock')],
                 ],
                 'reports' => [
                     'view' => $can('reports.view'),

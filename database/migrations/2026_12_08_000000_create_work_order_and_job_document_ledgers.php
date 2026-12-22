@@ -48,7 +48,7 @@ return new class extends Migration
             $table->timestampTz('occurred_at');
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->unique(['organization_id', 'idempotency_key']);
+            $table->unique(['organization_id', 'idempotency_key'], 'work_order_event_idempotency_unique');
             $table->index(['organization_id', 'work_order_id', 'occurred_at'], 'work_order_event_trace_idx');
         });
 
@@ -90,7 +90,7 @@ return new class extends Migration
             $table->timestampTz('occurred_at');
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->unique(['organization_id', 'idempotency_key']);
+            $table->unique(['organization_id', 'idempotency_key'], 'job_document_event_idempotency_unique');
             $table->index(['organization_id', 'job_document_id', 'occurred_at'], 'job_document_event_trace_idx');
             $table->index(['organization_id', 'work_order_id', 'occurred_at'], 'job_document_work_order_trace_idx');
         });

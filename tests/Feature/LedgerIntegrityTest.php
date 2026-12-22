@@ -25,7 +25,12 @@ class LedgerIntegrityTest extends TestCase
         $installed = LedgerIntegrity::installedTriggerNames();
 
         $this->assertSame([], array_values(array_diff(LedgerIntegrity::expectedTriggerNames(), $installed)));
-        $this->assertCount(count(LedgerIntegrity::LEDGERS) * 2 + count(array_filter(LedgerIntegrity::LEDGERS)), LedgerIntegrity::expectedTriggerNames());
+        $this->assertCount(
+            count(LedgerIntegrity::LEDGERS) * 2
+                + count(array_filter(LedgerIntegrity::LEDGERS))
+                + count(LedgerIntegrity::FINANCE_PROTECTION_TRIGGERS),
+            LedgerIntegrity::expectedTriggerNames(),
+        );
     }
 
     public function test_database_rejects_raw_updates_and_deletes_on_ledger_rows(): void

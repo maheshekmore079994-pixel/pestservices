@@ -34,13 +34,13 @@ sha256sum backups/naturepest-*.sql.gz > backups/SHA256SUMS
     gunzip -c backups/naturepest-<stamp>.sql.gz | mysql -h "$DB_HOST" -u root -p naturepest_restored
     ```
 
-3. Point a second Laravel connection at the copy. In `.env` on the staging host:
+3. Point the application's shipped `restored` connection at the copy. In `.env` on the staging host:
 
     ```dotenv
     DB_RESTORED_DATABASE=naturepest_restored
     ```
 
-    and in `config/database.php` add a `restored` connection that mirrors `mysql` with `'database' => env('DB_RESTORED_DATABASE')`.
+    Override `DB_RESTORED_HOST`, port, username, password, or SSL CA only when the restored copy uses different connection credentials. The source credentials are inherited by default.
 
 4. Run the rehearsal against the live database and the copy:
 

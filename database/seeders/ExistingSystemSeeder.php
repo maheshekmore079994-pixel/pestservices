@@ -83,7 +83,11 @@ class ExistingSystemSeeder extends Seeder
                     continue;
                 }
 
-                $serviceDate = $this->excelDate($row['Service Date'] ?? $row['Used Date'] ?? null);
+                $rawServiceDate = $row['Service Date'] ?? $row['Used Date'] ?? null;
+                $serviceDate = $this->excelDate($rawServiceDate);
+                $serviceDateRejected = $rawServiceDate !== null
+                    && trim($rawServiceDate) !== ''
+                    && $serviceDate === null;
                 $site = trim((string) ($row['Using Site Name'] ?? ''));
                 $technician = trim((string) ($row['Technician'] ?? ''));
                 $consumed = $serviceDate !== null || $site !== '';
@@ -103,6 +107,8 @@ class ExistingSystemSeeder extends Seeder
                         'source_row' => (int) $row['_row'],
                         'legacy_site_name' => $site !== '' ? $site : null,
                         'legacy_technician' => $technician !== '' ? $technician : null,
+                        'legacy_service_date_raw' => $rawServiceDate,
+                        'legacy_service_date_rejected' => $serviceDateRejected,
                         'legacy_return_packet' => $row['Return Packet'] ?? null,
                         'legacy_faulty_material' => $row['Faulty Cake'] ?? null,
                         'mapping_status' => $consumed ? 'visit_match_required' : 'available_unallocated',
@@ -176,20 +182,26 @@ class ExistingSystemSeeder extends Seeder
         ];
     }
 
-    private function excelDate(?string $value): ?CarbonImmutable
+    protected function excelDate(?string $value): ?CarbonImmutable
     {
         if ($value === null || trim($value) === '') {
             return null;
         }
 
-        if (is_numeric($value)) {
-            return CarbonImmutable::create(1899, 12, 30, 0, 0, 0, 'UTC')->addDays((int) floor((float) $value));
-        }
-
         try {
-            return CarbonImmutable::parse($value, 'Asia/Kolkata')->utc();
+            $date = is_numeric($value)
+                ? CarbonImmutable::create(1899, 12, 30, 0, 0, 0, 'UTC')->addDays((int) floor((float) $value))
+                : CarbonImmutable::parse($value, 'Asia/Kolkata')->utc();
         } catch (\Throwable) {
             return null;
         }
+
+        // MySQL TIMESTAMP cannot represent legacy values outside this range. Preserve
+        // the source value in metadata for review instead of guessing a corrected date.
+        if ($date->lt('1970-01-01 00:00:01 UTC') || $date->gt('2038-01-19 03:14:07 UTC')) {
+            return null;
+        }
+
+        return $date;
     }
 }

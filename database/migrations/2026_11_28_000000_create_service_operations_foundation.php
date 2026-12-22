@@ -136,7 +136,7 @@ return new class extends Migration
             $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestampTz('occurred_at')->useCurrent();
             $table->json('metadata')->nullable();
-            $table->index(['organization_id', 'appointment_id', 'occurred_at']);
+            $table->index(['organization_id', 'appointment_id', 'occurred_at'], 'appointment_status_trace_idx');
         });
 
         Schema::create('audit_events', function (Blueprint $table) {

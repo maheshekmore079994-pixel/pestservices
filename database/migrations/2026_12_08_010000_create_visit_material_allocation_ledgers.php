@@ -28,7 +28,7 @@ return new class extends Migration
             $table->string('idempotency_key', 120);
             $table->char('request_fingerprint', 64);
             $table->timestamps();
-            $table->unique(['organization_id', 'idempotency_key']);
+            $table->unique(['organization_id', 'idempotency_key'], 'visit_material_allocation_idempotency_unique');
             $table->index(['organization_id', 'branch_id', 'status'], 'visit_material_allocation_queue_idx');
             $table->index(['work_order_id', 'status']);
         });
@@ -53,7 +53,7 @@ return new class extends Migration
             $table->timestampTz('occurred_at');
             $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->unique(['organization_id', 'idempotency_key']);
+            $table->unique(['organization_id', 'idempotency_key'], 'visit_material_event_idempotency_unique');
             $table->unique('decision_of_id');
             $table->index(['visit_material_allocation_id', 'occurred_at'], 'visit_material_event_trace_idx');
         });

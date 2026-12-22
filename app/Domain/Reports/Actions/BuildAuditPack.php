@@ -44,6 +44,15 @@ class BuildAuditPack
         'visit_attachments' => 'uploaded_at',
         'sync_receipts' => 'processed_at',
         'export_jobs' => 'created_at',
+        'payment_entries' => 'received_at',
+        'cash_declarations' => 'declared_at',
+        'cash_declaration_payments' => 'created_at',
+        'cash_settlements' => 'settled_at',
+        'expense_decisions' => 'decided_at',
+        'finance_period_locks' => 'occurred_at',
+        'finance_documents' => 'created_at',
+        'finance_document_lines' => 'created_at',
+        'expenses' => 'created_at',
     ];
 
     /**

@@ -24,6 +24,10 @@ return [
         'clamav_binary' => env('NATUREPEST_CLAMAV_BINARY', 'clamdscan'),
         'scan_timeout_seconds' => 30,
     ],
+    'finance' => [
+        'fiscal_year_start_month' => (int) env('NATUREPEST_FISCAL_YEAR_START_MONTH', 4),
+        'estimate_validity_days' => 30,
+    ],
     'sync' => [
         'max_batch_size' => 50,
         'max_clock_skew_minutes' => 5,

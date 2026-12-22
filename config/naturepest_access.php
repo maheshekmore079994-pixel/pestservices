@@ -59,7 +59,11 @@ $permissions = [
     'finance.view' => 'View finance',
     'finance.invoices.manage' => 'Manage invoices',
     'finance.payments.manage' => 'Manage payments',
-    'finance.expenses.manage' => 'Manage expenses',
+    'finance.payments.collect' => 'Collect payments against invoices in the field',
+    'finance.expenses.manage' => 'Approve or reject expenses',
+    'finance.expenses.submit' => 'Submit expenses',
+    'finance.cash.settle' => 'Count and settle declared cash',
+    'finance.periods.lock' => 'Lock and unlock accounting periods',
     'reports.view' => 'View reports and audit evidence',
     'reports.export' => 'Export reports and audit evidence',
 ];
@@ -97,7 +101,7 @@ return [
             'work_orders.view', 'work_orders.execute.assigned', 'job_documents.return',
             'job_documents.report_loss',
             'visits.view', 'visits.execute.assigned', 'visit_materials.view',
-            'visit_materials.record_outcome',
+            'visit_materials.record_outcome', 'finance.payments.collect', 'finance.expenses.submit',
         ]],
         'sales' => ['label' => 'Sales / CRM', 'permissions' => [
             'clients.view', 'clients.create', 'clients.update', 'clients.sites.create',
@@ -105,7 +109,8 @@ return [
         ]],
         'accountant' => ['label' => 'Accountant', 'permissions' => [
             'clients.view', 'appointments.view', 'finance.view', 'finance.invoices.manage',
-            'finance.payments.manage', 'finance.expenses.manage', 'reports.view', 'reports.export',
+            'finance.payments.manage', 'finance.payments.collect', 'finance.expenses.manage', 'finance.expenses.submit',
+            'finance.cash.settle', 'finance.periods.lock', 'reports.view', 'reports.export',
         ]],
         'auditor' => ['label' => 'Read-only auditor', 'permissions' => [
             'clients.view', 'appointments.view', 'inventory.view', 'equipment.view',

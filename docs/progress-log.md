@@ -298,3 +298,28 @@ Mandatory next gates:
 - Run the real-device offline rehearsal (airplane mode start/submit, reconnect replay, device revocation) on Android and iOS and record the results.
 - Record package-unit conversion evidence before production deployment.
 - Deliver the finance ledger (estimates, invoices, receipts, payments, expenses, period locks).
+
+## 2026-12-22 - finance ledger release candidate and MySQL rehearsal
+
+Completed in this run:
+
+- Delivered estimates, invoices, credit notes, payments/refunds, cash declarations/settlements, expenses/decisions, and accounting period locks with organization/branch scope and server-side action permissions.
+- Added assignment-scoped field collection, independent refund/expense/cash controls, request-fingerprint idempotency, posted-record protection triggers, finance integrity rules, sealed audit-pack coverage, and the responsive finance workspace.
+- Forced MySQL/MariaDB tables to InnoDB and shortened overlong migration identifiers discovered by a clean MySQL deployment rehearsal.
+- Made the real workbook import preserve and flag an out-of-range 1956 date instead of guessing a correction; the representative seed now imports 29 products and 1,872 sticker tokens.
+
+Verification:
+
+- Clean MySQL migration and `BrowserDemoSeeder`: passed.
+- MySQL integrity check after representative seeding: healthy; 62/62 triggers installed and zero violations.
+- Representative MySQL dump/restore: certified across 53 tables; row counts and primary-key hashes matched and all restored integrity controls passed.
+- Sealed MySQL audit pack: archive SHA-256 matched, all 25 manifest file hashes matched, and embedded integrity was healthy.
+- Full backend suite: 208 tests and 1,482 assertions passed; Pint and PHPStan passed.
+- Frontend formatting/lint, TypeScript, and production build passed; the build transformed 2,352 modules.
+
+Remaining environment gates before production traffic:
+
+- Repeat the certified backup/restore and audit-pack proof on the staging host with deployment credentials and retain its evidence.
+- Run a ClamAV-backed staging upload rehearsal.
+- Run the Android and iOS offline/reconnect/device-revocation field script.
+- Record approved package-to-base-unit conversions and perform a sealed audit-pack export rehearsal.

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Organization;
 use App\Models\Product;
+use Carbon\CarbonImmutable;
 use Database\Seeders\ExistingSystemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -43,5 +44,22 @@ class ExistingSystemSeederTest extends TestCase
         $responsar = Product::query()->where('sku', 'LEGACY-RESPONSAR')->firstOrFail();
         $this->assertTrue((bool) data_get($responsar->metadata, 'import_review_required'));
         $this->assertSame('2026-11-18', data_get($responsar->metadata, 'legacy_checklist.checklist_date'));
+    }
+
+    public function test_it_rejects_unrepresentable_legacy_dates_instead_of_guessing_a_correction(): void
+    {
+        $seeder = new class extends ExistingSystemSeeder
+        {
+            public function parseLegacyDate(?string $value): ?CarbonImmutable
+            {
+                return $this->excelDate($value);
+            }
+        };
+
+        $this->assertNull($seeder->parseLegacyDate('20582'));
+        $this->assertSame(
+            '2026-05-07T00:00:00+00:00',
+            $seeder->parseLegacyDate('46149')?->toIso8601String(),
+        );
     }
 }

@@ -19,6 +19,16 @@ use Illuminate\Support\Facades\DB;
  */
 final class LedgerIntegrity
 {
+    public const FINANCE_PROTECTION_TRIGGERS = [
+        'finance_documents_posted_update',
+        'finance_documents_no_delete',
+        'finance_document_lines_posted_insert',
+        'finance_document_lines_posted_update',
+        'finance_document_lines_posted_delete',
+        'expenses_approved_fields_update',
+        'expenses_no_delete',
+    ];
+
     /**
      * Append-only tables and the parent that fixes their organization.
      *
@@ -39,6 +49,12 @@ final class LedgerIntegrity
         'appointment_status_history' => ['parent' => 'appointments', 'column' => 'appointment_id'],
         'visit_attachments' => ['parent' => 'service_visits', 'column' => 'service_visit_id'],
         'sync_receipts' => null,
+        'payment_entries' => ['parent' => 'finance_documents', 'column' => 'finance_document_id'],
+        'cash_declarations' => null,
+        'cash_declaration_payments' => ['parent' => 'cash_declarations', 'column' => 'cash_declaration_id'],
+        'cash_settlements' => ['parent' => 'cash_declarations', 'column' => 'cash_declaration_id'],
+        'expense_decisions' => ['parent' => 'expenses', 'column' => 'expense_id'],
+        'finance_period_locks' => null,
     ];
 
     /**
@@ -56,6 +72,9 @@ final class LedgerIntegrity
         'product_batches' => ['parent' => 'products', 'column' => 'product_id'],
         'stock_balances' => ['parent' => 'stock_locations', 'column' => 'stock_location_id'],
         'barcode_tokens' => ['parent' => 'products', 'column' => 'product_id'],
+        'finance_documents' => ['parent' => 'clients', 'column' => 'client_id'],
+        'finance_document_lines' => ['parent' => 'finance_documents', 'column' => 'finance_document_id'],
+        'expenses' => ['parent' => 'branches', 'column' => 'branch_id'],
     ];
 
     /** @return list<string> */
@@ -143,7 +162,56 @@ final class LedgerIntegrity
             }
         }
 
-        return $names;
+        return [...$names, ...self::FINANCE_PROTECTION_TRIGGERS];
+    }
+
+    /** @return list<string> */
+    public static function financeProtectionStatements(string $driver): array
+    {
+        $documentChangedSqlite = implode(' or ', array_map(
+            fn (string $column): string => "new.{$column} is not old.{$column}",
+            ['organization_id', 'branch_id', 'client_id', 'work_order_id', 'reference_document_id', 'kind', 'number', 'currency', 'subtotal_minor', 'tax_minor', 'total_minor', 'notes', 'issued_on', 'due_on', 'valid_until', 'issued_at', 'issued_by', 'created_by', 'idempotency_key', 'request_fingerprint', 'created_at'],
+        ));
+        $documentChangedMysql = implode(' or ', array_map(
+            fn (string $column): string => "not (new.{$column} <=> old.{$column})",
+            ['organization_id', 'branch_id', 'client_id', 'work_order_id', 'reference_document_id', 'kind', 'number', 'currency', 'subtotal_minor', 'tax_minor', 'total_minor', 'notes', 'issued_on', 'due_on', 'valid_until', 'issued_at', 'issued_by', 'created_by', 'idempotency_key', 'request_fingerprint', 'created_at'],
+        ));
+        $expenseChangedSqlite = implode(' or ', array_map(
+            fn (string $column): string => "new.{$column} is not old.{$column}",
+            ['organization_id', 'branch_id', 'work_order_id', 'submitted_by', 'category', 'description', 'amount_minor', 'currency', 'incurred_on', 'idempotency_key', 'request_fingerprint', 'created_at'],
+        ));
+        $expenseChangedMysql = implode(' or ', array_map(
+            fn (string $column): string => "not (new.{$column} <=> old.{$column})",
+            ['organization_id', 'branch_id', 'work_order_id', 'submitted_by', 'category', 'description', 'amount_minor', 'currency', 'incurred_on', 'idempotency_key', 'request_fingerprint', 'created_at'],
+        ));
+
+        return match ($driver) {
+            'sqlite' => [
+                "create trigger finance_documents_posted_update before update on finance_documents when old.status <> 'draft' and ({$documentChangedSqlite}) begin select raise(abort, 'posted_finance_document_immutable'); end",
+                "create trigger finance_documents_no_delete before delete on finance_documents begin select raise(abort, 'finance_document_no_delete'); end",
+                "create trigger finance_document_lines_posted_insert before insert on finance_document_lines when (select status from finance_documents where id = new.finance_document_id) <> 'draft' begin select raise(abort, 'posted_finance_lines_immutable'); end",
+                "create trigger finance_document_lines_posted_update before update on finance_document_lines when (select status from finance_documents where id = old.finance_document_id) <> 'draft' begin select raise(abort, 'posted_finance_lines_immutable'); end",
+                "create trigger finance_document_lines_posted_delete before delete on finance_document_lines when (select status from finance_documents where id = old.finance_document_id) <> 'draft' begin select raise(abort, 'posted_finance_lines_immutable'); end",
+                "create trigger expenses_approved_fields_update before update on expenses when {$expenseChangedSqlite} begin select raise(abort, 'submitted_expense_immutable'); end",
+                "create trigger expenses_no_delete before delete on expenses begin select raise(abort, 'expense_no_delete'); end",
+            ],
+            'mysql', 'mariadb' => [
+                "create trigger finance_documents_posted_update before update on finance_documents for each row begin if old.status <> 'draft' and ({$documentChangedMysql}) then signal sqlstate '45000' set message_text = 'posted_finance_document_immutable'; end if; end",
+                "create trigger finance_documents_no_delete before delete on finance_documents for each row signal sqlstate '45000' set message_text = 'finance_document_no_delete'",
+                "create trigger finance_document_lines_posted_insert before insert on finance_document_lines for each row begin if (select status from finance_documents where id = new.finance_document_id) <> 'draft' then signal sqlstate '45000' set message_text = 'posted_finance_lines_immutable'; end if; end",
+                "create trigger finance_document_lines_posted_update before update on finance_document_lines for each row begin if (select status from finance_documents where id = old.finance_document_id) <> 'draft' then signal sqlstate '45000' set message_text = 'posted_finance_lines_immutable'; end if; end",
+                "create trigger finance_document_lines_posted_delete before delete on finance_document_lines for each row begin if (select status from finance_documents where id = old.finance_document_id) <> 'draft' then signal sqlstate '45000' set message_text = 'posted_finance_lines_immutable'; end if; end",
+                "create trigger expenses_approved_fields_update before update on expenses for each row begin if {$expenseChangedMysql} then signal sqlstate '45000' set message_text = 'submitted_expense_immutable'; end if; end",
+                "create trigger expenses_no_delete before delete on expenses for each row signal sqlstate '45000' set message_text = 'expense_no_delete'",
+            ],
+            default => [],
+        };
+    }
+
+    /** @return list<string> */
+    public static function dropFinanceProtectionStatements(): array
+    {
+        return array_map(fn (string $name): string => "drop trigger if exists {$name}", self::FINANCE_PROTECTION_TRIGGERS);
     }
 
     /** @return list<string> */
@@ -224,6 +292,35 @@ final class LedgerIntegrity
         $checks['visit:current_version'] = 'select count(*) as aggregate from service_visits v'
             .' join service_visit_versions ver on ver.id = v.current_version_id'
             .' where ver.service_visit_id <> v.id or ver.evidence_hash <> v.current_evidence_hash';
+        $checks['finance:invoice_settlement'] = 'select count(*) as aggregate from finance_documents d'
+            ." where d.kind = 'invoice' and d.status <> 'draft' and d.status <> 'void' and d.settled_minor <> ("
+            ."coalesce((select sum(case when p.kind = 'payment' then p.amount_minor else -p.amount_minor end) from payment_entries p where p.finance_document_id = d.id), 0)"
+            ." + coalesce((select sum(c.total_minor) from finance_documents c where c.kind = 'credit_note' and c.reference_document_id = d.id), 0))";
+        $checks['finance:invoice_balance'] = 'select count(*) as aggregate from finance_documents'
+            ." where kind = 'invoice' and (balance_minor <> total_minor - settled_minor or balance_minor < 0)";
+        $checks['finance:document_totals'] = 'select count(*) as aggregate from finance_documents d'
+            ." where d.status <> 'draft' and d.status <> 'void' and (d.subtotal_minor <> coalesce((select sum(l.line_subtotal_minor) from finance_document_lines l where l.finance_document_id = d.id), 0)"
+            .' or d.total_minor <> coalesce((select sum(l.line_total_minor) from finance_document_lines l where l.finance_document_id = d.id), 0))';
+        $checks['finance:cash_variance'] = 'select count(*) as aggregate from cash_settlements s'
+            .' join cash_declarations d on d.id = s.cash_declaration_id'
+            .' where s.variance_minor <> s.counted_minor - d.expected_minor';
+        $checks['finance:refund_limit'] = 'select count(*) as aggregate from payment_entries p'
+            ." where p.kind = 'payment' and p.amount_minor < coalesce((select sum(r.amount_minor) from payment_entries r where r.reverses_payment_id = p.id), 0)";
+        $checks['finance:refund_links'] = 'select count(*) as aggregate from payment_entries r'
+            .' join payment_entries p on p.id = r.reverses_payment_id'
+            ." where r.kind = 'refund' and (p.kind <> 'payment' or r.organization_id <> p.organization_id"
+            .' or r.finance_document_id <> p.finance_document_id or r.client_id <> p.client_id or r.currency <> p.currency)';
+        $checks['finance:cash_links'] = 'select count(*) as aggregate from cash_declaration_payments l'
+            .' join cash_declarations d on d.id = l.cash_declaration_id'
+            .' join payment_entries p on p.id = l.payment_entry_id'
+            ." where l.organization_id <> d.organization_id or l.organization_id <> p.organization_id or p.kind <> 'payment' or p.method <> 'cash'"
+            .' or d.branch_id <> p.branch_id or d.declared_by <> p.received_by or d.currency <> p.currency';
+        $checks['finance:document_references'] = 'select count(*) as aggregate from finance_documents d'
+            .' left join finance_documents r on r.id = d.reference_document_id'
+            .' where d.reference_document_id is not null and (r.id is null or d.organization_id <> r.organization_id or d.branch_id <> r.branch_id or d.client_id <> r.client_id)';
+        $checks['finance:expense_work_orders'] = 'select count(*) as aggregate from expenses e'
+            .' left join work_orders w on w.id = e.work_order_id'
+            .' where e.work_order_id is not null and (w.id is null or e.organization_id <> w.organization_id or e.branch_id <> w.branch_id)';
 
         return $checks;
     }
