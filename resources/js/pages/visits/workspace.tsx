@@ -62,6 +62,7 @@ export type VisitRow = {
         scheduledEnd: string | null;
         priority: string | null;
         instructions: string | null;
+        routeSequence: number | null;
     };
     client: {
         code: string;

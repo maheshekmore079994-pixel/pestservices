@@ -16,7 +16,7 @@ import { DutyToggle } from '@/components/duty-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { directionsUrl } from '@/lib/geolocation';
+import { directionsUrl, routeUrl } from '@/lib/geolocation';
 import { useTranslation } from '@/lib/i18n';
 import {
     VisitCard,
@@ -234,6 +234,7 @@ export default function FieldHome({
     const upNext = open.find((row) => row.status === 'in_progress') ?? open[0];
     const rest = open.filter((row) => row !== upNext);
     const dayComplete = today.length > 0 && open.length === 0;
+    const dayRoute = routeUrl(open.map((row) => row.site));
 
     return (
         <div className="space-y-6 p-4 md:p-6">
@@ -266,6 +267,20 @@ export default function FieldHome({
                     <ProgressRing done={counts.done} total={counts.total} />
                 </div>
                 <DutyToggle className="mt-5" />
+                {dayRoute && (
+                    <a
+                        href={dayRoute}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-white/10 p-3 text-sm ring-1 ring-white/15 backdrop-blur-sm transition hover:bg-white/15"
+                    >
+                        <span className="flex items-center gap-2">
+                            <Navigation className="size-4 text-lime-200" />
+                            {t('openRoute')}
+                        </span>
+                        <ChevronRight className="size-4" />
+                    </a>
+                )}
                 {counts.openMaterials > 0 && (
                     <Link
                         href="/visit-materials"

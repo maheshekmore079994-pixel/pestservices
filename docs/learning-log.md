@@ -194,3 +194,10 @@ This is an append-only record of findings that should influence later runs. Reco
 - The "mm/dd/yyyy" complaint on phone date fields is Chrome's locale formatting, not the app's. Native pickers open the phone's own wheel in the phone's language; a custom calendar would be worse for the audience. Decision: closed as kept-on-purpose.
 - Zero-balance legacy rows made the stock page three times longer than its useful content. Decision: a "Stock on hand" filter (any, in stock only, nothing on hand) rather than hiding legacy rows outright, so the imported catalogue stays auditable.
 - The shared button's icon size was 36 px, below the 40 px touch guideline, and it was the source of every under-size target the review counted. Decision: raise it once in the shared component rather than per table.
+
+## 2026-12-25 - route ordering (Day plan)
+
+- Route order is advice to the phone, not a schedule change. Decision: `appointments.route_sequence` is a plain nullable position set by the office; scheduled times, statuses and assignments are untouched, and the technician's My day sorts by sequence first and time second, so an unplanned day behaves exactly as before.
+- Road routing needs a paid API and a data-sharing agreement; most demo sites have no map pin yet. Decision: suggest with straight-line nearest-neighbour from the earliest stop, append unpinned sites in time order, label distances "as the crow flies", and hand the real navigation to Google Maps through a multi-stop directions link.
+- Reordering must not race with the dispatcher's own changes. Decision: a manual order is accepted only when it names exactly the plannable stops of that technician-day; otherwise the request is rejected with a "reload the day" message instead of silently dropping a stop.
+- Adding a foreign key to `appointments` makes SQLite rebuild the table, and the immutability triggers that reference it then fail. Decision: `route_planned_by` is a plain integer column; the planner is also recorded in the audit event.

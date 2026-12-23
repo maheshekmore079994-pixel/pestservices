@@ -12,6 +12,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $scheduled_start
  * @property Carbon $scheduled_end
  * @property Carbon|null $cancelled_at
+ * @property int|null $route_sequence
+ * @property Carbon|null $route_planned_at
  * @property-read Client $client
  * @property-read ServiceSite $site
  * @property-read Branch $branch
@@ -25,6 +27,7 @@ class Appointment extends Model
         'organization_id', 'branch_id', 'client_id', 'service_site_id', 'appointment_number',
         'status', 'scheduled_start', 'scheduled_end', 'timezone', 'service_type', 'priority',
         'instructions', 'assigned_to', 'created_by', 'cancelled_at',
+        'route_sequence', 'route_planned_at', 'route_planned_by',
     ];
 
     protected function casts(): array
@@ -33,6 +36,8 @@ class Appointment extends Model
             'scheduled_start' => 'datetime',
             'scheduled_end' => 'datetime',
             'cancelled_at' => 'datetime',
+            'route_planned_at' => 'datetime',
+            'route_sequence' => 'integer',
         ];
     }
 

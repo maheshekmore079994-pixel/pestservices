@@ -9,6 +9,7 @@ import {
     LayoutDashboard,
     LocateFixed,
     PackageSearch,
+    Route,
     ReceiptIndianRupee,
     ScanBarcode,
     ShieldCheck,
@@ -65,7 +66,7 @@ export function AppSidebar() {
         | { view?: boolean }
         | undefined;
     const appointmentActions = authorization.actions.appointments as
-        | { view?: boolean }
+        | { view?: boolean; update?: boolean }
         | undefined;
     const workOrderActions = authorization.actions.workOrders as
         | { view?: boolean }
@@ -128,6 +129,15 @@ export function AppSidebar() {
                               href: '/schedule?status=in_progress',
                               icon: PackageSearch,
                           },
+                          ...(appointmentActions?.update
+                              ? [
+                                    {
+                                        title: 'Day plan',
+                                        href: '/schedule/route',
+                                        icon: Route,
+                                    },
+                                ]
+                              : []),
                       ]
                     : []),
                 ...(workOrderActions?.view

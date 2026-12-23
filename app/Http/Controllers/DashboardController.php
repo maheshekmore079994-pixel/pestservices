@@ -178,7 +178,8 @@ class DashboardController extends Controller
         $todayOrders = (clone $scope)
             ->whereHas('appointment', fn ($query) => $query->whereBetween('scheduled_start', [$today->startOfDay()->utc(), $today->endOfDay()->utc()]))
             ->get()
-            ->sortBy(fn (WorkOrder $order) => $order->appointment->scheduled_start)
+            // Planned route order first (Day plan), then scheduled time for anything unplanned.
+            ->sortBy(fn (WorkOrder $order) => [$order->appointment->route_sequence ?? PHP_INT_MAX, $order->appointment->scheduled_start->getTimestamp()])
             ->values();
         $carriedOver = (clone $scope)
             ->where($openStatuses)

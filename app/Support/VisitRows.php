@@ -53,6 +53,7 @@ class VisitRows
                 'scheduledEnd' => $order->appointment->scheduled_end->toIso8601String(),
                 'serviceType' => $order->appointment->service_type, 'priority' => $order->appointment->priority,
                 'instructions' => $order->appointment->instructions,
+                'routeSequence' => $order->appointment->route_sequence,
             ],
             'client' => ['code' => $order->appointment->client->code, 'name' => $order->appointment->client->name, 'phone' => $order->appointment->client->phone, 'contactName' => $order->appointment->client->contact_name],
             'site' => [

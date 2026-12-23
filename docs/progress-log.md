@@ -413,3 +413,13 @@ Open:
 - 8.3 roadmap items (client portal, notifications, route ordering) stay deferred.
 - 8.4 environment gates: ClamAV staging rehearsal, real-device offline tests, package-to-base-unit conversions.
 - Android: create the signing key, add the four GitHub secrets, set `NATUREPEST_ANDROID_FINGERPRINTS` on the server, then publish through Play internal testing.
+
+## 2026-12-25 — route ordering
+
+Completed:
+
+- `PlanRoute` action (suggest, apply, leg distances), `GET /schedule/route` Day plan page with technician/day picker, nearest-site suggestion, up/down reordering, per-leg distance, whole-day Google Maps link; `appointments.route.planned` audit event.
+- Technician My day follows the planned order and offers "Open today's route in Maps"; schedule rows show "Stop N".
+- Tests: suggestion order with an unpinned site last, manual order and stale-list rejection, permission split (view vs plan).
+
+Next: SMS/WhatsApp notifications, then the client portal.

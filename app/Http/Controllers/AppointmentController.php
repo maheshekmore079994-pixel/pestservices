@@ -94,6 +94,7 @@ class AppointmentController extends Controller
                     'serviceType' => $appointment->service_type,
                     'priority' => $appointment->priority,
                     'instructions' => $appointment->instructions,
+                    'routeSequence' => $appointment->route_sequence,
                     'branch' => ['id' => $appointment->branch->id, 'name' => $appointment->branch->name, 'code' => $appointment->branch->code],
                     'client' => ['id' => $appointment->client->id, 'name' => $appointment->client->name, 'code' => $appointment->client->code],
                     'site' => ['id' => $appointment->site->id, 'name' => $appointment->site->name, 'city' => $appointment->site->city],

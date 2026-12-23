@@ -56,6 +56,7 @@ type Appointment = {
     number: string;
     status: string;
     scheduledStart: string;
+    routeSequence: number | null;
     scheduledEnd: string;
     timezone: string;
     serviceType: string;
@@ -742,6 +743,15 @@ export default function AppointmentsIndex({
                                             </p>
                                             <p className="mt-1 font-mono text-xs text-muted-foreground">
                                                 {appointment.number}
+                                                {appointment.routeSequence !==
+                                                    null && (
+                                                    <span className="ml-2 rounded-full bg-emerald-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-emerald-800">
+                                                        Stop{' '}
+                                                        {
+                                                            appointment.routeSequence
+                                                        }
+                                                    </span>
+                                                )}
                                             </p>
                                         </div>
                                         <div className="min-w-0">

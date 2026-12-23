@@ -13,6 +13,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\OrganizationSetupController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RoutePlanController;
 use App\Http\Controllers\ServiceSiteController;
 use App\Http\Controllers\ServiceVisitController;
 use App\Http\Controllers\StockMovementController;
@@ -50,6 +51,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('clients/{client}/sites/{site}/archive', [ServiceSiteController::class, 'archive'])->name('clients.sites.archive');
     Route::get('service-sites', [ServiceSiteController::class, 'index'])->name('service-sites.index');
     Route::get('schedule', [AppointmentController::class, 'index'])->name('appointments.index');
+    Route::get('schedule/route', [RoutePlanController::class, 'index'])->name('appointments.route');
+    Route::post('schedule/route/suggest', [RoutePlanController::class, 'suggest'])->name('appointments.route.suggest');
+    Route::put('schedule/route', [RoutePlanController::class, 'update'])->name('appointments.route.update');
     Route::post('schedule', [AppointmentController::class, 'store'])->name('appointments.store');
     Route::put('schedule/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
     Route::patch('schedule/{appointment}/status', [AppointmentController::class, 'status'])->name('appointments.status');

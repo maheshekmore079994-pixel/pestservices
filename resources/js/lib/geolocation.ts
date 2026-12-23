@@ -83,6 +83,36 @@ export function directionsUrl(site: {
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
 }
 
+/**
+ * Google Maps directions through every stop in order, starting from the phone's
+ * current position. Stops without a pin or an address are skipped. Null when
+ * fewer than two usable stops remain.
+ */
+export function routeUrl(
+    stops: {
+        latitude: number | null;
+        longitude: number | null;
+        address: string;
+        name: string;
+    }[],
+): string | null {
+    const points = stops
+        .map((stop) =>
+            stop.latitude !== null && stop.longitude !== null
+                ? `${stop.latitude},${stop.longitude}`
+                : stop.address
+                  ? `${stop.name}, ${stop.address}`
+                  : '',
+        )
+        .filter(Boolean)
+        .slice(0, 10);
+    if (points.length < 2) return null;
+    const destination = points[points.length - 1];
+    const waypoints = points.slice(0, -1);
+
+    return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination)}&waypoints=${encodeURIComponent(waypoints.join('|'))}`;
+}
+
 export function mapsUrl(latitude: string | number, longitude: string | number) {
     return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
 }
