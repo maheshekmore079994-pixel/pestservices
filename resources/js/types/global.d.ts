@@ -14,6 +14,7 @@ declare module '@inertiajs/core' {
             authorization: {
                 role: string | null;
                 isAdministrator: boolean;
+                fieldMode: boolean;
                 modules: Record<
                     | 'dashboard'
                     | 'clients'

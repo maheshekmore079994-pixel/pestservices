@@ -53,6 +53,7 @@ type Member = {
     id: number;
     name: string;
     email: string;
+    phone: string | null;
     locale: string;
     role: string;
     roleLabel: string;
@@ -173,6 +174,22 @@ function MemberDialog({
                                         autoComplete="email"
                                     />
                                     <InputError message={errors.email} />
+                                </div>
+                                <div className="grid gap-2 sm:col-span-2">
+                                    <Label>Mobile number</Label>
+                                    <Input
+                                        name="phone"
+                                        type="tel"
+                                        inputMode="tel"
+                                        placeholder="98765 43210"
+                                        defaultValue={member?.phone ?? ''}
+                                        autoComplete="tel"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Technicians can sign in with this number
+                                        instead of their email.
+                                    </p>
+                                    <InputError message={errors.phone} />
                                 </div>
                             </div>
                             <div className="grid gap-4 sm:grid-cols-3">

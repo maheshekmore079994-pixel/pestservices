@@ -1370,6 +1370,7 @@ export default function VisitMaterialsIndex({
     permissions,
 }: Props) {
     const { t } = useTranslation();
+    const fieldMode = usePage().props.authorization.fieldMode;
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? 'all');
     const [branchId, setBranchId] = useState(filters.branchId ?? 'all');
@@ -1399,20 +1400,26 @@ export default function VisitMaterialsIndex({
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
                     <p className="text-xs font-semibold tracking-[0.18em] text-emerald-600 uppercase">
-                        Inventory evidence
+                        {fieldMode ? t('myWork') : 'Inventory evidence'}
                     </p>
                     <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
-                        {t('visitMaterials')}
+                        {fieldMode ? t('materials') : t('visitMaterials')}
                     </h1>
                     <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-                        Issue to technician custody, record field outcomes,
-                        independently resolve returns or loss, and prove the
-                        quantity equation.
+                        {fieldMode
+                            ? t('materialsFieldHint')
+                            : 'Issue to technician custody, record field outcomes, independently resolve returns or loss, and prove the quantity equation.'}
                     </p>
                 </div>
                 {permissions.issue && <IssueDialog options={options} />}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div
+                className={
+                    fieldMode
+                        ? 'hidden'
+                        : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
+                }
+            >
                 {cards.map(([label, value, Icon]) => (
                     <Card key={label}>
                         <CardContent className="flex items-center gap-3 p-4">
@@ -1431,7 +1438,7 @@ export default function VisitMaterialsIndex({
                     </Card>
                 ))}
             </div>
-            <Card>
+            <Card className={fieldMode ? 'hidden' : undefined}>
                 <CardContent className="p-3">
                     <form
                         className="grid gap-2 md:grid-cols-[minmax(240px,1fr)_180px_190px_auto]"
@@ -1563,9 +1570,9 @@ export default function VisitMaterialsIndex({
             <div className="flex gap-3 rounded-lg border bg-muted/25 p-3 text-xs text-muted-foreground">
                 <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
                 <p>
-                    {t('onlineValidationWarning')} This screen does not claim
-                    offline sync until the signed command outbox is implemented
-                    and verified.
+                    {fieldMode
+                        ? t('materialsOnlineHint')
+                        : `${t('onlineValidationWarning')} Stock posting and exception decisions are confirmed by the server, not by this screen.`}
                 </p>
             </div>
         </div>

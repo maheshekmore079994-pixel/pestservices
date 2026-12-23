@@ -62,6 +62,7 @@ class TeamController extends Controller
                     'id' => $member->id,
                     'name' => $member->name,
                     'email' => $member->email,
+                    'phone' => $member->phone,
                     'locale' => $member->locale,
                     'role' => (string) $membership->role,
                     'roleLabel' => $roles->get($membership->role)['label'] ?? str($membership->role)->headline()->toString(),
@@ -113,6 +114,7 @@ class TeamController extends Controller
             $member = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
+                'phone' => $validated['phone'] ?? null,
                 'email_verified_at' => now(),
                 'password' => Hash::make($validated['password']),
                 'locale' => $validated['locale'],
@@ -172,6 +174,7 @@ class TeamController extends Controller
             ->all();
         $changesGlobalIdentity = $member->name !== $validated['name']
             || $member->email !== $validated['email']
+            || $member->phone !== ($validated['phone'] ?? null)
             || $member->locale !== $validated['locale']
             || filled($validated['password'] ?? null);
 
@@ -192,7 +195,7 @@ class TeamController extends Controller
                 throw new ConflictHttpException('Keep at least one active administrator for the organization.');
             }
 
-            $member->fill(Arr::only($validated, ['name', 'email', 'locale']));
+            $member->fill([...Arr::only($validated, ['name', 'email', 'locale']), 'phone' => $validated['phone'] ?? null]);
 
             if (filled($validated['password'] ?? null)) {
                 $member->password = Hash::make($validated['password']);

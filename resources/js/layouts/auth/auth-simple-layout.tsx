@@ -137,8 +137,8 @@ export default function AuthSimpleLayout({
                             {children}
                         </div>
                         <p className="mt-5 text-center text-xs text-muted-foreground">
-                            Admin-created accounts only · Unauthorized access is
-                            monitored
+                            Works on your phone too: open this page in Chrome or
+                            Safari and choose “Add to Home screen”.
                         </p>
                     </div>
                 </section>

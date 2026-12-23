@@ -100,6 +100,7 @@ export type VisitWorkspaceProps = {
         };
     };
     filters: { search?: string; status?: string; branchId?: string };
+    fieldMode?: boolean;
     options?: { branches?: { id: string; code: string; name: string }[] };
     summary?: {
         ready?: number;
@@ -461,7 +462,13 @@ function CommandError({ message }: { message: string | null }) {
     );
 }
 
-function EvidenceDialog({ visit }: { visit: VisitRow }) {
+function EvidenceDialog({
+    visit,
+    large = false,
+}: {
+    visit: VisitRow;
+    large?: boolean;
+}) {
     const { t } = useTranslation();
     const currentUserId = usePage().props.auth.user.id;
     const isTakeover =
@@ -474,7 +481,10 @@ function EvidenceDialog({ visit }: { visit: VisitRow }) {
 
     return (
         <>
-            <Button className="min-h-11" onClick={() => setOpen(true)}>
+            <Button
+                className={large ? 'min-h-14 text-base' : 'min-h-11'}
+                onClick={() => setOpen(true)}
+            >
                 <ClipboardCheck /> {t('submitEvidence')}
             </Button>
             <Dialog
@@ -831,7 +841,7 @@ function AttachmentPanel({
     visit: VisitRow;
     canUpload: boolean;
 }) {
-    const { locale } = useTranslation();
+    const { locale, t } = useTranslation();
     const command = useCommand();
     const inputRef = useRef<HTMLInputElement>(null);
     const [kind, setKind] = useState('photo_before');
@@ -868,7 +878,7 @@ function AttachmentPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-2 text-xs font-semibold">
                     <Camera className="size-4 text-primary" />
-                    Photo & document evidence
+                    {t('photos')}
                     <Badge variant="outline" className="tabular">
                         {current.length}
                     </Badge>
@@ -879,8 +889,7 @@ function AttachmentPanel({
                     )}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                    Each file is sniffed, scanned, SHA-256 fingerprinted, and
-                    sealed into the submitted evidence hash.
+                    Files are checked and locked into the submitted report.
                 </p>
             </div>
             {attachments.length > 0 && (
@@ -1049,14 +1058,16 @@ function AttachmentPanel({
     );
 }
 
-function VisitCard({
+export function VisitCard({
     row,
     mode,
     permissions,
+    fieldMode = false,
 }: {
     row: VisitRow;
     mode: 'field' | 'review';
     permissions: VisitWorkspaceProps['permissions'];
+    fieldMode?: boolean;
 }) {
     const { t, locale } = useTranslation();
     const currentUserId = usePage().props.auth.user.id;
@@ -1098,9 +1109,11 @@ function VisitCard({
                             >
                                 {translatedStatus(row.status, t)}
                             </Badge>
-                            <Badge variant="outline">
-                                WO {readable(row.workOrderStatus)}
-                            </Badge>
+                            {!fieldMode && (
+                                <Badge variant="outline">
+                                    WO {readable(row.workOrderStatus)}
+                                </Badge>
+                            )}
                         </div>
                         <div>
                             <h3 className="truncate font-semibold">
@@ -1122,33 +1135,44 @@ function VisitCard({
                                     locale,
                                 )}
                             </span>
-                            <span className="inline-flex items-center gap-1">
-                                <UserRound className="size-3.5" />{' '}
-                                {row.technician.name}
-                            </span>
+                            {!fieldMode && (
+                                <span className="inline-flex items-center gap-1">
+                                    <UserRound className="size-3.5" />{' '}
+                                    {row.technician.name}
+                                </span>
+                            )}
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-sm">
                         <div className="rounded-lg border bg-muted/25 p-3">
                             <p className="text-xs text-muted-foreground">
-                                Materials
+                                {t('materials')}
                             </p>
                             <p className="mt-1 font-semibold">
-                                {row.materials.total - row.materials.open}/
-                                {row.materials.total} reconciled
+                                {fieldMode
+                                    ? row.materials.open > 0
+                                        ? `${row.materials.open} ${t('materialsToAccount')}`
+                                        : t('allMaterialsDone')
+                                    : `${row.materials.total - row.materials.open}/${row.materials.total} reconciled`}
                             </p>
                         </div>
                         <div className="rounded-lg border bg-muted/25 p-3">
                             <p className="text-xs text-muted-foreground">
-                                Evidence
+                                {fieldMode ? 'Report' : 'Evidence'}
                             </p>
                             <p className="mt-1 font-semibold">
-                                {row.revision
-                                    ? `Revision ${row.revision}`
-                                    : 'Not submitted'}
+                                {fieldMode
+                                    ? row.revision
+                                        ? row.status === 'submitted'
+                                            ? t('waitingForOffice')
+                                            : t('reportSubmitted')
+                                        : t('reportNotSubmitted')
+                                    : row.revision
+                                      ? `Revision ${row.revision}`
+                                      : 'Not submitted'}
                             </p>
                         </div>
-                        {row.materials.open > 0 && (
+                        {row.materials.open > 0 && !fieldMode && (
                             <div className="col-span-2 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                                 <AlertTriangle className="size-4" />{' '}
                                 {row.materials.open} material allocation(s)
@@ -1161,7 +1185,11 @@ function VisitCard({
                             canAssignedExecute &&
                             row.status === 'ready' && (
                                 <Button
-                                    className="min-h-11"
+                                    className={
+                                        fieldMode
+                                            ? 'min-h-14 text-base'
+                                            : 'min-h-11'
+                                    }
                                     disabled={command.processing}
                                     onClick={start}
                                 >
@@ -1172,7 +1200,9 @@ function VisitCard({
                             canSubmitEvidence &&
                             ['in_progress', 'correction_required'].includes(
                                 row.status,
-                            ) && <EvidenceDialog visit={row} />}
+                            ) && (
+                                <EvidenceDialog visit={row} large={fieldMode} />
+                            )}
                         {mode === 'review' &&
                             permissions.review &&
                             row.status === 'submitted' && (
@@ -1189,26 +1219,65 @@ function VisitCard({
                                     <CheckCircle2 /> {t('completeVisit')}
                                 </Button>
                             )}
-                        <Button variant="outline" className="min-h-11" asChild>
-                            <Link
-                                href={`/work-orders?selected=${row.workOrderId}`}
+                        {!fieldMode && (
+                            <Button
+                                variant="outline"
+                                className="min-h-11"
+                                asChild
                             >
-                                <FileCheck2 /> Work-order evidence
-                            </Link>
-                        </Button>
+                                <Link
+                                    href={`/work-orders?selected=${row.workOrderId}`}
+                                >
+                                    <FileCheck2 /> Work-order evidence
+                                </Link>
+                            </Button>
+                        )}
                         <CommandError message={command.error} />
                     </div>
                 </div>
-                <AttachmentPanel
-                    visit={row}
-                    canUpload={
-                        mode === 'field' &&
-                        canSubmitEvidence &&
-                        ['in_progress', 'correction_required'].includes(
-                            row.status,
-                        )
-                    }
-                />
+                {fieldMode ? (
+                    (row.attachments.length > 0 ||
+                        (canSubmitEvidence &&
+                            ['in_progress', 'correction_required'].includes(
+                                row.status,
+                            ))) && (
+                        <details className="group border-t">
+                            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold">
+                                <Camera className="size-4 text-primary" />
+                                {t('photos')}
+                                <Badge variant="outline" className="tabular">
+                                    {
+                                        row.attachments.filter(
+                                            (item) => !item.supersededById,
+                                        ).length
+                                    }
+                                </Badge>
+                                <ChevronRight className="ml-auto size-4 transition-transform group-open:rotate-90" />
+                            </summary>
+                            <AttachmentPanel
+                                visit={row}
+                                canUpload={
+                                    canSubmitEvidence &&
+                                    [
+                                        'in_progress',
+                                        'correction_required',
+                                    ].includes(row.status)
+                                }
+                            />
+                        </details>
+                    )
+                ) : (
+                    <AttachmentPanel
+                        visit={row}
+                        canUpload={
+                            mode === 'field' &&
+                            canSubmitEvidence &&
+                            ['in_progress', 'correction_required'].includes(
+                                row.status,
+                            )
+                        }
+                    />
+                )}
                 {row.evidence &&
                     ['submitted', 'reviewed', 'completed'].includes(
                         row.status,
@@ -1234,6 +1303,7 @@ export default function VisitWorkspace({
     options,
     permissions,
     mode,
+    fieldMode = false,
 }: VisitWorkspaceProps & { mode: 'field' | 'review' }) {
     const { t } = useTranslation();
     const visitActions = usePage().props.authorization.actions.visits as
@@ -1249,11 +1319,23 @@ export default function VisitWorkspace({
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? 'all');
     const [branchId, setBranchId] = useState(filters.branchId ?? 'all');
-    const title = mode === 'field' ? t('fieldVisits') : t('visitReviewClose');
-    const subtitle =
-        mode === 'field'
-            ? 'Execute assigned work, reconcile every material, and submit complete service evidence.'
-            : 'Independently review evidence, resolve exceptions, and close only audit-ready visits.';
+    const title = fieldMode
+        ? t('myVisits')
+        : mode === 'field'
+          ? t('fieldVisits')
+          : t('visitReviewClose');
+    const subtitle = fieldMode
+        ? t('fieldQueueHint')
+        : mode === 'field'
+          ? 'Execute assigned work, reconcile every material, and submit complete service evidence.'
+          : 'Independently review evidence, resolve exceptions, and close only audit-ready visits.';
+    const chips: [string, string][] = [
+        ['all', t('allWork')],
+        ['ready', t('toDo')],
+        ['in_progress', t('inProgressStatus')],
+        ['correction_required', t('needsFix')],
+        ['submitted', t('submitted')],
+    ];
     const cards = useMemo(
         () =>
             mode === 'field'
@@ -1298,7 +1380,7 @@ export default function VisitWorkspace({
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
                     <p className="text-xs font-semibold tracking-[0.18em] text-emerald-600 uppercase">
-                        Service control
+                        {fieldMode ? t('myWork') : 'Service control'}
                     </p>
                     <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
                         {title}
@@ -1308,7 +1390,7 @@ export default function VisitWorkspace({
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {canViewFieldQueue && (
+                    {canViewFieldQueue && !fieldMode && (
                         <Button
                             variant={mode === 'field' ? 'default' : 'outline'}
                             asChild
@@ -1328,7 +1410,35 @@ export default function VisitWorkspace({
                     )}
                 </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            {fieldMode && (
+                <div
+                    className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
+                    role="tablist"
+                    aria-label="Filter my visits"
+                >
+                    {chips.map(([value, label]) => (
+                        <Button
+                            key={value}
+                            type="button"
+                            role="tab"
+                            aria-selected={status === value}
+                            variant={status === value ? 'default' : 'outline'}
+                            className="min-h-12 shrink-0 rounded-full px-5 text-sm"
+                            onClick={() => {
+                                setStatus(value);
+                                router.get(
+                                    '/visits',
+                                    { status: value },
+                                    { preserveState: true, replace: true },
+                                );
+                            }}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </div>
+            )}
+            <div className={fieldMode ? 'hidden' : 'grid gap-3 sm:grid-cols-3'}>
                 {cards.map(([label, value, Icon]) => (
                     <Card key={label}>
                         <CardContent className="flex items-center gap-3 p-4">
@@ -1347,7 +1457,7 @@ export default function VisitWorkspace({
                     </Card>
                 ))}
             </div>
-            <Card>
+            <Card className={fieldMode ? 'hidden' : undefined}>
                 <CardContent className="p-3">
                     <form
                         className="grid gap-2 md:grid-cols-[minmax(240px,1fr)_190px_190px_auto]"
@@ -1436,6 +1546,7 @@ export default function VisitWorkspace({
                             row={row}
                             mode={mode}
                             permissions={permissions}
+                            fieldMode={fieldMode}
                         />
                     ))
                 ) : (
@@ -1446,8 +1557,9 @@ export default function VisitWorkspace({
                                 {t('emptyVisits')}
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                Try another filter or prepare and issue a work
-                                order first.
+                                {fieldMode
+                                    ? t('nothingTodayHint')
+                                    : 'Try another filter or prepare and issue a work order first.'}
                             </p>
                         </CardContent>
                     </Card>
@@ -1486,9 +1598,9 @@ export default function VisitWorkspace({
             <div className="flex gap-3 rounded-lg border bg-muted/25 p-3 text-xs text-muted-foreground">
                 <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
                 <p>
-                    Laravel validates assignment, scope, reconciliation,
-                    independent review, and replay safety. A visit is not
-                    complete merely because a form was submitted.
+                    {fieldMode
+                        ? t('offlineHint')
+                        : 'The server checks assignment, scope, material reconciliation, independent review, and replay safety before any visit counts as complete.'}
                 </p>
             </div>
         </div>

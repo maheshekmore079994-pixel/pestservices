@@ -773,6 +773,7 @@ export default function AppointmentsIndex({
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
+                                                    aria-label="More actions"
                                                 >
                                                     <MoreHorizontal />
                                                 </Button>

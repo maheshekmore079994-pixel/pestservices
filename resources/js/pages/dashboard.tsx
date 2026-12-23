@@ -67,6 +67,7 @@ type DashboardProps = {
     visitTrend: VisitTrendPoint[];
     statusBreakdown: StatusPoint[];
     attention: AttentionItem[];
+    setupTasks: { key: string; label: string; count: number; href: string }[];
     upcomingVisits: UpcomingVisit[];
     hasOrganization: boolean;
 };
@@ -127,6 +128,7 @@ export default function Dashboard({
     visitTrend,
     statusBreakdown,
     attention,
+    setupTasks,
     upcomingVisits,
     hasOrganization,
 }: DashboardProps) {
@@ -605,6 +607,25 @@ export default function Dashboard({
                                             <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                                         </Link>
                                     ))
+                                )}
+                                {setupTasks.length > 0 && (
+                                    <div className="mt-3 border-t pt-3">
+                                        <p className="text-xs font-semibold text-muted-foreground uppercase">
+                                            Setup tasks
+                                        </p>
+                                        {setupTasks.map((item) => (
+                                            <Link
+                                                key={item.key}
+                                                href={item.href}
+                                                className="mt-2 flex min-h-10 items-center justify-between gap-3 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                                            >
+                                                <span>{item.label}</span>
+                                                <span className="tabular">
+                                                    {item.count}
+                                                </span>
+                                            </Link>
+                                        ))}
+                                    </div>
                                 )}
                             </CardContent>
                         </Card>

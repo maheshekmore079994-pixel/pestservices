@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\FieldMode;
 use App\Support\OrganizationAccess;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -62,7 +63,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'authorization' => $this->authorization($user, $access),
             'currentOrganization' => $currentOrganization,
-            'locale' => $user === null ? config('app.locale') : $user->locale,
+            'locale' => ($user instanceof User ? $user->locale : null) ?? $request->session()->get('locale', config('app.locale')),
             'supportedLocales' => config('naturepest.locales'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
@@ -98,6 +99,7 @@ class HandleInertiaRequests extends Middleware
         return [
             'role' => $user === null ? null : $access->currentRole($user),
             'isAdministrator' => $user !== null && $access->isOrganizationAdministrator($user),
+            'fieldMode' => $user !== null && app(FieldMode::class)->isFieldUser($user),
             'modules' => $modules,
             'actions' => [
                 'clients' => [

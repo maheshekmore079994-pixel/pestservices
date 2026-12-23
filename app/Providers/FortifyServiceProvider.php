@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
+use App\Support\PhoneNumbers;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -48,9 +49,10 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
         Fortify::authenticateUsing(function (Request $request): ?User {
-            $user = User::query()
-                ->where('email', Str::lower((string) $request->input(Fortify::username())))
-                ->first();
+            $identifier = trim((string) $request->input(Fortify::username()));
+            $user = PhoneNumbers::looksLikePhone($identifier)
+                ? User::query()->where('phone', PhoneNumbers::normalize($identifier))->first()
+                : User::query()->where('email', Str::lower($identifier))->first();
 
             if ($user === null || ! Hash::check((string) $request->input('password'), $user->password)) {
                 return null;

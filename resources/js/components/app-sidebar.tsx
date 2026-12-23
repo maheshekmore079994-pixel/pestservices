@@ -51,6 +51,7 @@ function LedgerSeal() {
 export function AppSidebar() {
     const authorization = usePage().props.authorization;
     const modules = authorization.modules;
+    const fieldMode = authorization.fieldMode;
     const visitActions = authorization.actions.visits as
         | {
               view?: boolean;
@@ -72,7 +73,11 @@ export function AppSidebar() {
         | { view?: boolean }
         | undefined;
     const items: NavItem[] = [
-        { title: 'Dashboard', href: dashboard(), icon: LayoutDashboard },
+        {
+            title: fieldMode ? 'My day' : 'Dashboard',
+            href: dashboard(),
+            icon: LayoutDashboard,
+        },
     ];
     if (modules.clients)
         items.push({
@@ -248,13 +253,24 @@ export function AppSidebar() {
             items: [
                 {
                     title: 'Invoices & receipts',
-                    href: '/finance#invoices',
+                    href: '/finance#documents',
                     icon: ReceiptIndianRupee,
                 },
                 {
-                    title: 'Payments & expenses',
+                    title: 'Payments',
                     href: '/finance#payments',
                     icon: ClipboardList,
+                },
+                { title: 'Cash', href: '/finance#cash', icon: Warehouse },
+                {
+                    title: 'Expenses',
+                    href: '/finance#expenses',
+                    icon: FileBarChart,
+                },
+                {
+                    title: 'Period locks',
+                    href: '/finance#periods',
+                    icon: ShieldCheck,
                 },
             ],
         });
@@ -294,7 +310,7 @@ export function AppSidebar() {
                 <NavMain items={items} />
             </SidebarContent>
             <SidebarFooter>
-                <LedgerSeal />
+                {!fieldMode && <LedgerSeal />}
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

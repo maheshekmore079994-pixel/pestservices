@@ -51,6 +51,7 @@ class BrowserDemoSeeder extends Seeder
         $technician = User::factory()->create([
             'name' => 'Amit Patil',
             'email' => 'amit@naturepest.local',
+            'phone' => '9876543210',
             'email_verified_at' => now(),
             'current_organization_id' => $organization->id,
         ]);

@@ -323,3 +323,25 @@ Remaining environment gates before production traffic:
 - Run a ClamAV-backed staging upload rehearsal.
 - Run the Android and iOS offline/reconnect/device-revocation field script.
 - Record approved package-to-base-unit conversions and perform a sealed audit-pack export rehearsal.
+
+## 2026-12-24 — live review log and technician field mode
+
+Completed:
+
+- Reviewed every live screen as owner and technician at desktop and phone widths and recorded findings with status in `docs/product/review-2026-12-23.md`.
+- Added a permission-derived field mode: a technician home ("My day") with today's visits as large cards and one-tap Start / Finish & submit, carried-over work, the week ahead, and open-material count; a simplified "My visits" list with status chips instead of filters; plain-language materials screen; collapsed photo panels; no audit vocabulary.
+- Added a phone bottom tab bar for every role, chosen from permissions, with a "More" button that opens the full menu.
+- Added mobile-number sign-in (normalised, unique `users.phone`), a mobile field on the staff form, a language switch on the login screen that persists for the session, and warmer sign-in copy.
+- Fixed finance sidebar anchors, labelled schedule row menus, and moved the one-time "Imported stickers to reconcile" task out of the owner's attention list.
+
+Verification:
+
+- Backend: 213 tests, 1,598 assertions; Pint and PHPStan passed.
+- Frontend formatting, lint, TypeScript, and production build passed.
+- Rendered QA: technician home, visits, materials and login captured at 1440 px and 390 px with no console errors, no horizontal overflow, and no unlabeled buttons; sign-in by mobile number in three formats verified.
+
+Next:
+
+- Employee tracking (duty clock-in/out, on-duty location pings, visit location stamps, office "Team on the ground" view) with ADR 0009.
+- Office polish from the review log: date pickers, inventory button labels and legacy filter, finance copy and period-lock disclosure, 40 px table icon buttons.
+- Install guide for Android and iOS home-screen installation.

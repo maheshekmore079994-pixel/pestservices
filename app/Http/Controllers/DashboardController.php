@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\User;
+use App\Models\WorkOrder;
+use App\Support\FieldMode;
 use App\Support\OrganizationAccess;
+use App\Support\VisitRows;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +28,11 @@ class DashboardController extends Controller
 
         $organizationId = $access->currentOrganizationId($user);
         $branchIds = $access->allowedBranchIds($user);
+
+        if (app(FieldMode::class)->isFieldUser($user)) {
+            return $this->fieldHome($user, $organizationId, $branchIds, $access);
+        }
+
         $isAdministrator = $access->isOrganizationAdministrator($user);
         $now = now();
         $appointments = Appointment::query()
@@ -89,7 +97,9 @@ class DashboardController extends Controller
             ['key' => 'overdue', 'label' => 'Overdue visits', 'count' => $overdueVisits, 'href' => '/schedule?view=overdue', 'tone' => 'critical'],
             ['key' => 'unassigned', 'label' => 'Unassigned next 7 days', 'count' => $unassignedVisits, 'href' => '/schedule?view=unassigned', 'tone' => 'warning'],
             ['key' => 'expired', 'label' => 'Expired stock batches', 'count' => $expiredBatches, 'href' => '/inventory?expiry=expired', 'tone' => 'critical'],
-            ['key' => 'legacy-review', 'label' => 'Imported stickers to reconcile', 'count' => $legacyReview, 'href' => '/inventory?search=LEGACY-', 'tone' => 'review'],
+        ])->filter(fn (array $item): bool => $item['count'] > 0)->values();
+        $setupTasks = collect([
+            ['key' => 'legacy-review', 'label' => 'Imported stickers to reconcile', 'count' => $legacyReview, 'href' => '/inventory?search=LEGACY-'],
         ])->filter(fn (array $item): bool => $item['count'] > 0)->values();
 
         $upcomingVisits = (clone $appointments)
@@ -124,7 +134,7 @@ class DashboardController extends Controller
                 'inProgress' => (clone $appointments)
                     ->whereIn('status', ['dispatched', 'en_route', 'arrived', 'in_progress'])
                     ->count(),
-                'exceptions' => $overdueVisits + $unassignedVisits + $expiredBatches + $legacyReview,
+                'exceptions' => $overdueVisits + $unassignedVisits + $expiredBatches,
                 'completedThisMonth' => (clone $appointments)
                     ->where('status', 'completed')
                     ->whereBetween('scheduled_start', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
@@ -134,8 +144,74 @@ class DashboardController extends Controller
             'visitTrend' => $visitTrend,
             'statusBreakdown' => $statusBreakdown,
             'attention' => $attention,
+            'setupTasks' => $setupTasks,
             'upcomingVisits' => $upcomingVisits,
             'hasOrganization' => true,
+        ]);
+    }
+
+    /**
+     * The technician home: today's assigned work first, then anything carried over,
+     * then a quiet look at the week. No office metrics.
+     *
+     * @param  list<string>  $branchIds
+     */
+    private function fieldHome(User $user, string $organizationId, array $branchIds, OrganizationAccess $access): Response
+    {
+        $rows = app(VisitRows::class);
+        $timezone = $user->preferred_timezone ?: config('app.timezone');
+        $today = CarbonImmutable::now($timezone);
+        $scope = WorkOrder::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('branch_id', $branchIds)
+            ->where('primary_technician_id', $user->id)
+            ->whereIn('status', ['issued', 'in_progress', 'submitted', 'custody_reconciled', 'completed'])
+            ->with($rows->visitRelations());
+        $openStatuses = fn ($query) => $query->whereDoesntHave('serviceVisit')
+            ->orWhereHas('serviceVisit', fn ($visit) => $visit->whereIn('status', ['in_progress', 'correction_required']));
+        $todayOrders = (clone $scope)
+            ->whereHas('appointment', fn ($query) => $query->whereBetween('scheduled_start', [$today->startOfDay()->utc(), $today->endOfDay()->utc()]))
+            ->get()
+            ->sortBy(fn (WorkOrder $order) => $order->appointment->scheduled_start)
+            ->values();
+        $carriedOver = (clone $scope)
+            ->where($openStatuses)
+            ->whereHas('appointment', fn ($query) => $query->where('scheduled_start', '<', $today->startOfDay()->utc()))
+            ->get()
+            ->sortBy(fn (WorkOrder $order) => $order->appointment->scheduled_start)
+            ->values();
+        $upcoming = (clone $scope)
+            ->where($openStatuses)
+            ->whereHas('appointment', fn ($query) => $query->whereBetween('scheduled_start', [$today->addDay()->startOfDay()->utc(), $today->addDays(7)->endOfDay()->utc()]))
+            ->get()
+            ->groupBy(fn (WorkOrder $order): string => $order->appointment->scheduled_start->setTimezone($timezone)->toDateString())
+            ->map(fn ($orders, string $date): array => ['date' => $date, 'count' => $orders->count()])
+            ->sortKeys()
+            ->values();
+        $openMaterials = DB::table('visit_material_allocations')
+            ->join('work_orders', 'work_orders.id', '=', 'visit_material_allocations.work_order_id')
+            ->where('work_orders.organization_id', $organizationId)
+            ->where('work_orders.primary_technician_id', $user->id)
+            ->whereIn('visit_material_allocations.status', ['open', 'issued'])
+            ->count();
+
+        return Inertia::render('dashboard/field', [
+            'today' => $todayOrders->map(fn (WorkOrder $order) => $rows->visitRow($order))->values(),
+            'carriedOver' => $carriedOver->map(fn (WorkOrder $order) => $rows->visitRow($order))->values(),
+            'upcoming' => $upcoming,
+            'counts' => [
+                'done' => $todayOrders->filter(fn (WorkOrder $order) => in_array($order->getRelationValue('serviceVisit')?->status, ['submitted', 'reviewed', 'completed'], true))->count(),
+                'total' => $todayOrders->count(),
+                'openMaterials' => $openMaterials,
+            ],
+            'date' => $today->toDateString(),
+            'permissions' => [
+                'execute' => $access->allows($user, 'visits.execute.assigned'),
+                'takeover' => $access->allows($user, 'visits.execute.takeover'),
+                'review' => false,
+                'complete' => false,
+                'materials' => $access->allows($user, 'visit_materials.view'),
+            ],
         ]);
     }
 
@@ -154,6 +230,7 @@ class DashboardController extends Controller
             'visitTrend' => [],
             'statusBreakdown' => [],
             'attention' => [],
+            'setupTasks' => [],
             'upcomingVisits' => [],
             'hasOrganization' => false,
         ];

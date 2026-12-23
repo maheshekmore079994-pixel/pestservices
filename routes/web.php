@@ -30,6 +30,8 @@ Route::get('/admin', fn (Request $request) => $request->user() === null
     ? to_route('login')
     : to_route('dashboard'))->name('admin.entry');
 
+Route::patch('locale', [LocaleController::class, 'guest'])->name('locale.guest');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('organization/setup', [OrganizationSetupController::class, 'create'])->name('organization.setup');
