@@ -217,3 +217,8 @@ This is an append-only record of findings that should influence later runs. Reco
 - Attachment URLs behind a login are useless in a WhatsApp message. Decision: the portal streams photos itself, scoped to the client's completed visits, photo kinds only, scan-clean only, current version only.
 - The "service done" text needs a destination. Decision: completing a visit issues the token if missing and queues `visit.completed` with the exact report URL, so messaging and portal ship together.
 - Larastan types an `array`-cast attribute without a docblock as `array{}|string`, which makes every offset read a reported error. Decision: declare `@property array<string, mixed>|null $evidence` on the version model instead of suppressing.
+
+## 2026-12-25 - go-live preparation
+
+- The live site answers on plain HTTP. Installable PWA, service worker, geolocation and clipboard are all HTTPS-only in Chrome, so none of the technician work shipped this week functions on the current address. Decision: HTTPS is step 0 of the deployment runbook, before any build or migration.
+- Rolling back migrations in production would delete messages, route plans and portal tokens that are append-only by policy. Decision: code rollback only; additive schema stays, and data rollback means restoring a backup.

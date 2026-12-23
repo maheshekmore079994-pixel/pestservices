@@ -446,3 +446,7 @@ Completed:
 - ADR 0012, `docs/runbooks/client-portal.md`, four feature tests; full suite 233 passing, PHPStan clean, build clean.
 
 Next: go-live runbook and deployment.
+
+## 2026-12-25 — go-live runbook
+
+- `docs/runbooks/deploy-release.md`: HTTPS prerequisite, build paths (server or local upload), full `.env` checklist for messaging, Android and portal, ordered release commands with integrity gate, single cron line that also drains the message queue, post-deploy people set-up, phone smoke test, rollback rule (never `migrate:rollback` in production), and the 8.4 items that stay open.
