@@ -7,6 +7,7 @@ import {
     ClipboardList,
     FileBarChart,
     LayoutDashboard,
+    LocateFixed,
     PackageSearch,
     ReceiptIndianRupee,
     ScanBarcode,
@@ -70,6 +71,9 @@ export function AppSidebar() {
         | { view?: boolean }
         | undefined;
     const inventoryActions = authorization.actions.inventory as
+        | { view?: boolean }
+        | undefined;
+    const trackingActions = authorization.actions.tracking as
         | { view?: boolean }
         | undefined;
     const items: NavItem[] = [
@@ -232,12 +236,27 @@ export function AppSidebar() {
             icon: UserRoundCog,
             items: [
                 { title: 'Employees', href: '/team', icon: UserRoundCog },
+                ...(trackingActions?.view
+                    ? [
+                          {
+                              title: 'Team on the ground',
+                              href: '/team/live',
+                              icon: LocateFixed,
+                          },
+                      ]
+                    : []),
                 {
                     title: 'Roles & permissions',
                     href: '/roles',
                     icon: ShieldCheck,
                 },
             ],
+        });
+    else if (trackingActions?.view)
+        items.push({
+            title: 'Team on the ground',
+            href: '/team/live',
+            icon: LocateFixed,
         });
     if (modules.activity)
         items.push({

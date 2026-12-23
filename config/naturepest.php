@@ -28,6 +28,14 @@ return [
         'fiscal_year_start_month' => (int) env('NATUREPEST_FISCAL_YEAR_START_MONTH', 4),
         'estimate_validity_days' => 30,
     ],
+    'tracking' => [
+        // How often an on-duty phone sends its position, and when the office view calls it stale.
+        'ping_interval_seconds' => (int) env('NATUREPEST_TRACKING_PING_SECONDS', 120),
+        'stale_after_minutes' => (int) env('NATUREPEST_TRACKING_STALE_MINUTES', 15),
+        // Location pings are personal data: they are deleted after this many days. Duty sessions and
+        // the visit start/finish locations sealed into visit events are kept.
+        'retention_days' => (int) env('NATUREPEST_TRACKING_RETENTION_DAYS', 90),
+    ],
     'sync' => [
         'max_batch_size' => 50,
         'max_clock_skew_minutes' => 5,

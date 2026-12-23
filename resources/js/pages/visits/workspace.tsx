@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { currentPosition } from '@/lib/geolocation';
 import { useTranslation } from '@/lib/i18n';
 import { enqueue, type OutboxCommandType } from '@/lib/outbox';
 import {
@@ -701,10 +702,12 @@ function EvidenceDialog({
                                 !validDateTime(draft.actualEndedAt) ||
                                 command.processing
                             }
-                            onClick={() =>
+                            onClick={async () => {
+                                const location = await currentPosition(4000);
                                 command.post(
                                     `/service-visits/${visit.id}/submit`,
                                     {
+                                        location,
                                         reason: draft.reason,
                                         takeover_reason: isTakeover
                                             ? 'Assigned technician is unavailable; office evidence takeover recorded.'
@@ -717,8 +720,8 @@ function EvidenceDialog({
                                         label: `Submit evidence `,
                                         params: { visit: visit.id ?? '' },
                                     },
-                                )
-                            }
+                                );
+                            }}
                         >
                             Submit for review
                         </Button>
@@ -1080,16 +1083,22 @@ export function VisitCard({
         (currentUserId === row.technician.id ||
             (permissions.takeover === true && !row.technician.active));
     const command = useCommand();
-    const start = () =>
+    const start = async () => {
+        const location = await currentPosition();
         command.post(
             '/service-visits/start',
             {
                 work_order_id: row.workOrderId,
                 reason: 'Technician arrived and began the assigned service.',
+                location,
             },
             undefined,
-            { type: 'service_visits.start', label: `Start visit ` },
+            {
+                type: 'service_visits.start',
+                label: `Start visit ${row.number}`,
+            },
         );
+    };
     const complete = () =>
         command.post(`/service-visits/${row.id}/complete`, {
             reason: 'Evidence, materials, and document custody independently verified.',
@@ -1191,7 +1200,7 @@ export function VisitCard({
                                             : 'min-h-11'
                                     }
                                     disabled={command.processing}
-                                    onClick={start}
+                                    onClick={() => void start()}
                                 >
                                     <Play /> {t('startVisit')}
                                 </Button>

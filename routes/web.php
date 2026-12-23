@@ -17,6 +17,7 @@ use App\Http\Controllers\ServiceVisitController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\VisitMaterialController;
 use App\Http\Controllers\WorkOrderController;
 use Illuminate\Http\Request;
@@ -90,6 +91,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('team', [TeamController::class, 'index'])->name('team.index');
     Route::post('team', [TeamController::class, 'store'])->name('team.store');
     Route::patch('team/{user}', [TeamController::class, 'update'])->name('team.update');
+    Route::get('team/live', [TrackingController::class, 'live'])->name('team.live');
+    Route::post('tracking/duty/start', [TrackingController::class, 'clockOn'])->name('tracking.duty.start');
+    Route::post('tracking/duty/end', [TrackingController::class, 'clockOff'])->name('tracking.duty.end');
+    Route::post('tracking/pings', [TrackingController::class, 'pings'])->name('tracking.pings');
     Route::get('roles', [AccessRoleController::class, 'index'])->name('roles.index');
     Route::post('roles', [AccessRoleController::class, 'store'])->name('roles.store');
     Route::patch('roles/{role}', [AccessRoleController::class, 'update'])->name('roles.update');

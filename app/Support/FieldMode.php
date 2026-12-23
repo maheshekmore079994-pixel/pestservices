@@ -8,7 +8,8 @@ use App\Models\User;
  * Decides whether a user gets the simplified field experience.
  *
  * Field users execute their own assigned visits and hold no office authority:
- * they neither review or complete visits nor dispatch appointments. The decision
+ * they neither review or complete visits nor schedule appointments. (Technicians
+ * do hold the dispatch permission so they can mark themselves en route or arrived.) The decision
  * is made from permissions, not from a role name, so a custom role behaves the
  * same as the technician preset.
  */
@@ -25,6 +26,6 @@ class FieldMode
         return $this->access->allows($user, 'visits.execute.assigned')
             && ! $this->access->allows($user, 'visits.review')
             && ! $this->access->allows($user, 'visits.complete')
-            && ! $this->access->allows($user, 'appointments.dispatch');
+            && ! $this->access->allows($user, 'appointments.create');
     }
 }

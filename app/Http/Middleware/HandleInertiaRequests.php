@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Tracking\Actions\ManageDutySessions;
 use App\Models\User;
 use App\Support\FieldMode;
 use App\Support\OrganizationAccess;
@@ -66,6 +67,25 @@ class HandleInertiaRequests extends Middleware
             'locale' => ($user instanceof User ? $user->locale : null) ?? $request->session()->get('locale', config('app.locale')),
             'supportedLocales' => config('naturepest.locales'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'duty' => fn () => $this->duty($user, $access),
+            'tracking' => ['pingIntervalSeconds' => (int) config('naturepest.tracking.ping_interval_seconds', 120)],
+        ];
+    }
+
+    /** @return array{sessionId: string, startedAt: string, pingCount: int, lastPingAt: string|null}|null */
+    private function duty(?User $user, OrganizationAccess $access): ?array
+    {
+        if ($user === null || $user->current_organization_id === null || ! $access->allows($user, 'tracking.duty')) {
+            return null;
+        }
+
+        $session = app(ManageDutySessions::class)->openSession($access->currentOrganizationId($user), (int) $user->id, lock: false);
+
+        return $session === null ? null : [
+            'sessionId' => $session->id,
+            'startedAt' => $session->started_at->toIso8601String(),
+            'pingCount' => $session->ping_count,
+            'lastPingAt' => $session->last_ping_at?->toIso8601String(),
         ];
     }
 
@@ -167,6 +187,10 @@ class HandleInertiaRequests extends Middleware
                 'team' => [
                     'create' => $can('team.create'),
                     'roles' => ['manage' => $can('team.roles.manage')],
+                ],
+                'tracking' => [
+                    'duty' => $can('tracking.duty'),
+                    'view' => $can('tracking.view'),
                 ],
                 'finance' => [
                     'view' => $can('finance.view'),

@@ -7,6 +7,7 @@ import {
     PackageSearch,
     Sun,
 } from 'lucide-react';
+import { DutyToggle } from '@/components/duty-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -67,7 +68,8 @@ export default function FieldHome({
                 <p className="mt-1 text-sm text-emerald-100/85 capitalize">
                     {longDate}
                 </p>
-                <div className="mt-5 grid grid-cols-2 gap-3">
+                <DutyToggle className="mt-5" />
+                <div className="mt-3 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-sm">
                         <p className="text-3xl font-semibold tabular">
                             {counts.done}

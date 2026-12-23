@@ -34,6 +34,13 @@ declare module '@inertiajs/core' {
             locale: string;
             supportedLocales: Record<string, string>;
             sidebarOpen: boolean;
+            duty: {
+                sessionId: string;
+                startedAt: string;
+                pingCount: number;
+                lastPingAt: string | null;
+            } | null;
+            tracking: { pingIntervalSeconds: number };
             [key: string]: unknown;
         };
     }

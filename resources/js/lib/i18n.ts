@@ -137,6 +137,21 @@ const messages = {
         visits: 'visits',
         seeAllVisits: 'See all my visits',
         recordMaterials: 'Record materials used',
+        startDuty: 'Start duty',
+        endDuty: 'End duty',
+        onDuty: 'On duty',
+        offDuty: 'Off duty',
+        onDutySince: 'On duty since',
+        dutyExplainer:
+            'Start duty when your day begins. The office can then see where you are until you end duty.',
+        sharingLive: 'Sharing your location with the office',
+        sharingWaiting: 'Waiting for your phone’s location…',
+        sharingDenied:
+            'Location is blocked on this phone. Allow it in browser settings so the office can find you.',
+        sharingOff: 'Location sharing is off',
+        endDutyHint:
+            'This stops location sharing and closes today’s duty record. You can start again any time.',
+        keepWorking: 'Keep working',
         materialsFieldHint:
             'The chemicals and items issued to you for each visit. Record what you used, returned, or lost before you submit the report.',
         materialsOnlineHint:
@@ -270,6 +285,21 @@ const messages = {
         visits: 'विज़िट',
         seeAllVisits: 'मेरी सभी विज़िट देखें',
         recordMaterials: 'उपयोग की गई सामग्री दर्ज करें',
+        startDuty: 'ड्यूटी शुरू करें',
+        endDuty: 'ड्यूटी खत्म करें',
+        onDuty: 'ड्यूटी पर',
+        offDuty: 'ड्यूटी पर नहीं',
+        onDutySince: 'ड्यूटी पर, समय',
+        dutyExplainer:
+            'दिन शुरू होने पर ड्यूटी शुरू करें। ड्यूटी खत्म करने तक ऑफिस देख सकेगा कि आप कहाँ हैं।',
+        sharingLive: 'आपकी लोकेशन ऑफिस के साथ साझा हो रही है',
+        sharingWaiting: 'फ़ोन की लोकेशन का इंतज़ार…',
+        sharingDenied:
+            'इस फ़ोन पर लोकेशन बंद है। ब्राउज़र सेटिंग में इसे चालू करें ताकि ऑफिस आपको ढूंढ सके।',
+        sharingOff: 'लोकेशन साझा करना बंद है',
+        endDutyHint:
+            'इससे लोकेशन साझा करना रुक जाएगा और आज की ड्यूटी का रिकॉर्ड बंद हो जाएगा। आप कभी भी फिर से शुरू कर सकते हैं।',
+        keepWorking: 'काम जारी रखें',
         materialsFieldHint:
             'हर विज़िट के लिए आपको दी गई दवाइयाँ और सामान। रिपोर्ट भेजने से पहले दर्ज करें कि क्या इस्तेमाल हुआ, क्या लौटाया, क्या खोया।',
         materialsOnlineHint:
@@ -403,6 +433,21 @@ const messages = {
         visits: 'भेटी',
         seeAllVisits: 'माझ्या सर्व भेटी पहा',
         recordMaterials: 'वापरलेली सामग्री नोंदवा',
+        startDuty: 'ड्युटी सुरू करा',
+        endDuty: 'ड्युटी संपवा',
+        onDuty: 'ड्युटीवर',
+        offDuty: 'ड्युटीवर नाही',
+        onDutySince: 'ड्युटीवर, वेळ',
+        dutyExplainer:
+            'दिवस सुरू झाल्यावर ड्युटी सुरू करा. ड्युटी संपेपर्यंत ऑफिसला तुम्ही कुठे आहात ते दिसेल.',
+        sharingLive: 'तुमचे लोकेशन ऑफिससोबत शेअर होत आहे',
+        sharingWaiting: 'फोनच्या लोकेशनची वाट…',
+        sharingDenied:
+            'या फोनवर लोकेशन बंद आहे. ऑफिसला तुम्ही सापडावे म्हणून ब्राउझर सेटिंगमध्ये ते सुरू करा.',
+        sharingOff: 'लोकेशन शेअरिंग बंद आहे',
+        endDutyHint:
+            'यामुळे लोकेशन शेअरिंग थांबेल आणि आजचा ड्युटी रेकॉर्ड बंद होईल. तुम्ही कधीही पुन्हा सुरू करू शकता.',
+        keepWorking: 'काम सुरू ठेवा',
         materialsFieldHint:
             'प्रत्येक भेटीसाठी तुम्हाला दिलेली औषधे आणि साहित्य. अहवाल पाठवण्यापूर्वी काय वापरले, परत केले किंवा हरवले ते नोंदवा.',
         materialsOnlineHint:

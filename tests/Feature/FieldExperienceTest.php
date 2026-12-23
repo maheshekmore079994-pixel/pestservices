@@ -65,7 +65,7 @@ class FieldExperienceTest extends TestCase
     {
         [, $organization, $branch] = $this->baseContext();
         $reviewer = $this->member($organization, $branch, 'branch_manager', ['visits.view', 'visits.execute.assigned', 'visits.review']);
-        $dispatcher = $this->member($organization, $branch, 'dispatcher', ['appointments.view', 'appointments.dispatch', 'visits.execute.assigned']);
+        $dispatcher = $this->member($organization, $branch, 'dispatcher', ['appointments.view', 'appointments.create', 'appointments.dispatch', 'visits.execute.assigned']);
 
         $this->actingAs($reviewer)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->component('dashboard'));
         $this->actingAs($dispatcher)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->component('dashboard'));

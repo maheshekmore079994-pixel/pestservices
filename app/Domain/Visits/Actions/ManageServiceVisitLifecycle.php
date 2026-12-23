@@ -59,6 +59,7 @@ class ManageServiceVisitLifecycle
                 'started_by' => $data['actor_id'],
                 'started_at' => now(),
             ]);
+            $data = $this->withLocationMetadata($data);
             $event = $this->createEvent($visit, null, 'started', null, 'in_progress', $data, $fingerprint);
             $this->transitionWorkOrder($workOrder, 'started', 'in_progress', $data, $event->id);
             $this->updateAppointmentStatus($workOrder, 'in_progress', $data['actor_id'], (string) $data['reason'], 'visit_started');
@@ -120,6 +121,7 @@ class ManageServiceVisitLifecycle
             if ($takeover !== null) {
                 $data['metadata'] = [...($data['metadata'] ?? []), ...$takeover];
             }
+            $data = $this->withLocationMetadata($data);
             $event = $this->createEvent($visit, $version->id, 'submitted', $visit->status, 'submitted', $data, $fingerprint);
             ServiceVisit::allowProjectionUpdate(fn () => $visit->forceFill([
                 'status' => 'submitted',
@@ -473,6 +475,31 @@ class ManageServiceVisitLifecycle
         ];
 
         return $this->canonicalize($evidence);
+    }
+
+    /**
+     * The device position at start and finish is part of the visit record, so it
+     * lives in the immutable event metadata rather than only in expiring telemetry.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withLocationMetadata(array $data): array
+    {
+        $location = $data['location'] ?? null;
+
+        if (! is_array($location) || ! is_numeric($location['latitude'] ?? null) || ! is_numeric($location['longitude'] ?? null)) {
+            return $data;
+        }
+
+        $data['metadata'] = [...($data['metadata'] ?? []), 'location' => [
+            'latitude' => round((float) $location['latitude'], 6),
+            'longitude' => round((float) $location['longitude'], 6),
+            'accuracy_m' => is_numeric($location['accuracy_m'] ?? null) ? round((float) $location['accuracy_m'], 1) : null,
+            'captured_at' => is_string($location['captured_at'] ?? null) ? $location['captured_at'] : null,
+        ]];
+
+        return $data;
     }
 
     /** @param array<string, mixed> $data */

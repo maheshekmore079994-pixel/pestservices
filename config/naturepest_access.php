@@ -64,6 +64,8 @@ $permissions = [
     'finance.expenses.submit' => 'Submit expenses',
     'finance.cash.settle' => 'Count and settle declared cash',
     'finance.periods.lock' => 'Lock and unlock accounting periods',
+    'tracking.duty' => 'Clock on and off duty and share location while on duty',
+    'tracking.view' => 'See where on-duty staff are',
     'reports.view' => 'View reports and audit evidence',
     'reports.export' => 'Export reports and audit evidence',
 ];
@@ -77,7 +79,7 @@ return [
         ]))],
         'dispatcher' => ['label' => 'Dispatcher', 'permissions' => [
             'clients.view', 'appointments.view', 'appointments.create', 'appointments.update',
-            'appointments.dispatch', 'appointments.cancel', 'equipment.view',
+            'appointments.dispatch', 'appointments.cancel', 'equipment.view', 'tracking.view',
             'work_orders.view', 'work_orders.create', 'work_orders.issue', 'work_orders.cancel',
             'job_documents.issue', 'job_documents.return', 'job_documents.report_loss',
             'visits.view', 'visit_materials.view', 'visit_materials.issue',
@@ -102,6 +104,7 @@ return [
             'job_documents.report_loss',
             'visits.view', 'visits.execute.assigned', 'visit_materials.view',
             'visit_materials.record_outcome', 'finance.payments.collect', 'finance.expenses.submit',
+            'tracking.duty',
         ]],
         'sales' => ['label' => 'Sales / CRM', 'permissions' => [
             'clients.view', 'clients.create', 'clients.update', 'clients.sites.create',

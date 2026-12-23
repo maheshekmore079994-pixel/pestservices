@@ -3,6 +3,7 @@
 namespace App\Domain\Sync\Actions;
 
 use App\Domain\Inventory\Actions\ManageVisitMaterialAllocation;
+use App\Domain\Tracking\Actions\ManageDutySessions;
 use App\Domain\Visits\Actions\ManageServiceVisitLifecycle;
 use App\Domain\WorkOrders\Support\CommandFingerprint;
 use App\Http\Requests\VisitMaterials\RecordVisitMaterialOutcomeRequest;
@@ -162,6 +163,11 @@ class ReplayCommandBatch
             return $this->receipt($user, $organizationId, $registration, $command, $fingerprint, 'rejected', 'The record this command targets does not exist in your organization.', null, $requestId);
         } catch (ValidationException $exception) {
             return $this->receipt($user, $organizationId, $registration, $command, $fingerprint, 'rejected', implode(' ', $exception->validator->errors()->all()), null, $requestId);
+        }
+
+        if (in_array($command['type'], ['service_visits.start', 'service_visits.submit'], true) && is_array($validated['location'] ?? null)) {
+            $visitId = $command['type'] === 'service_visits.start' ? (string) $result->getKey() : (string) ($command['params']['visit'] ?? '');
+            app(ManageDutySessions::class)->recordVisitLocation($organizationId, (int) $user->id, $visitId, $validated['location'], $command['type'] === 'service_visits.start' ? 'visit_start' : 'visit_submit');
         }
 
         return $this->receipt($user, $organizationId, $registration, $command, $fingerprint, 'applied', null, [$result->getMorphClass(), (string) $result->getKey()], $requestId);

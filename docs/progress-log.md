@@ -345,3 +345,26 @@ Next:
 - Employee tracking (duty clock-in/out, on-duty location pings, visit location stamps, office "Team on the ground" view) with ADR 0009.
 - Office polish from the review log: date pickers, inventory button labels and legacy filter, finance copy and period-lock disclosure, 40 px table icon buttons.
 - Install guide for Android and iOS home-screen installation.
+
+## 2026-12-24 — duty sessions and team presence (employee tracking)
+
+Completed:
+
+- Added opt-in duty sessions with Start/End duty on the technician home, an "On duty" header chip, interval location pings only while on duty and only from the clock-on device, and audit events for both transitions (ADR 0009).
+- Stamped the device position into the immutable visit start and submit events, online and through offline replay, and recorded a visit-linked ping.
+- Added the office "Team on the ground" view (`/team/live`, permission `tracking.view`): on-duty staff, last-seen time and accuracy, stale marking, current visit, Open in Maps, call, today's duty time; branch-scoped; auto-refresh.
+- Added `tracking.duty` and `tracking.view` permissions (technician and dispatcher presets), tracking configuration, and the daily `tracking:prune` retention command.
+
+Verification:
+
+- Backend: 216 tests, 1,687 assertions; Pint and PHPStan passed.
+- Frontend formatting, lint, TypeScript, and production build passed.
+- Rendered QA: technician home with duty switch and office live view captured at desktop and phone widths; no console errors, overflow, or unlabeled buttons.
+
+Deployment note:
+
+- Retention needs the scheduler: add `* * * * * php artisan schedule:run` on the host (or run `php artisan tracking:prune` daily) and run `php artisan migrate --force` for the `phone` column and tracking tables.
+
+Next:
+
+- Office polish from the review log; install guide for Android and iOS.

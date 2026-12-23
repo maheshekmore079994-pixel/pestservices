@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Tracking\Actions\ManageDutySessions;
 use App\Domain\Visits\Actions\ManageServiceVisitLifecycle;
 use App\Domain\Visits\Actions\StoreVisitAttachment;
 use App\Http\Requests\Visits\CompleteServiceVisitRequest;
@@ -170,6 +171,7 @@ class ServiceVisitController extends Controller
         } catch (DomainException $exception) {
             throw ValidationException::withMessages(['visit' => $exception->getMessage()]);
         }
+        app(ManageDutySessions::class)->recordVisitLocation($request->organizationId(), (int) $request->user()->id, $visit->id, $request->validated('location'), 'visit_start');
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Service visit started with an auditable field record.')]);
 
         return to_route('visits.index', ['selected' => $visit->id]);
@@ -182,6 +184,7 @@ class ServiceVisitController extends Controller
         } catch (DomainException $exception) {
             throw ValidationException::withMessages(['visit' => $exception->getMessage()]);
         }
+        app(ManageDutySessions::class)->recordVisitLocation($request->organizationId(), (int) $request->user()->id, $visit, $request->validated('location'), 'visit_submit');
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Visit evidence submitted for independent review.')]);
 
         return to_route('visits.index');

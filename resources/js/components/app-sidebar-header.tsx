@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { DutyChip } from '@/components/duty-toggle';
 import { SyncIndicator } from '@/components/sync-indicator';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -41,6 +42,7 @@ export function AppSidebarHeader({
                         </>
                     )}
                 </div>
+                <DutyChip />
                 <SyncIndicator />
                 <ThemeToggle className="size-9 rounded-full" />
             </div>
