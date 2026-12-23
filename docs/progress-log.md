@@ -423,3 +423,14 @@ Completed:
 - Tests: suggestion order with an unpinned site last, manual order and stale-list rejection, permission split (view vs plan).
 
 Next: SMS/WhatsApp notifications, then the client portal.
+
+## 2026-12-25 — outbound messaging
+
+Completed:
+
+- `outbound_messages` ledger, `MessageGateway` with `log` and `twilio` drivers, trilingual templates, `QueueMessage` with idempotency and E.164 normalisation, queued delivery job with bounded retries, scheduler drain.
+- Hooks: visit booked / moved / cancelled / technician on the way message the client; new assignment messages the technician.
+- Settings → Messaging (administrators): master switch, channel, sender name, per-event toggles, send a test. Messages sent page (`messages.view`) with filters and failure detail.
+- ADR 0011, `docs/runbooks/messaging.md` (Twilio, DLT, WhatsApp templates, troubleshooting). Six feature tests; full suite 229 passing.
+
+Next: client portal (report link for the "service done" message), then the go-live runbook.

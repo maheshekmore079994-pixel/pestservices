@@ -8,6 +8,7 @@ import {
     FileBarChart,
     LayoutDashboard,
     LocateFixed,
+    MessageSquareText,
     PackageSearch,
     Route,
     ReceiptIndianRupee,
@@ -267,6 +268,12 @@ export function AppSidebar() {
             title: 'Team on the ground',
             href: '/team/live',
             icon: LocateFixed,
+        });
+    if (modules.messages)
+        items.push({
+            title: 'Messages sent',
+            href: '/messages',
+            icon: MessageSquareText,
         });
     if (modules.activity)
         items.push({

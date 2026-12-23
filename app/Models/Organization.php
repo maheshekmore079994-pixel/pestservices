@@ -7,11 +7,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property array<string, mixed>|null $settings
+ */
 class Organization extends Model
 {
     use HasUlids;
 
-    protected $fillable = ['name', 'legal_name', 'slug', 'timezone', 'currency', 'default_locale'];
+    protected $fillable = ['name', 'legal_name', 'slug', 'timezone', 'currency', 'default_locale', 'settings'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['settings' => 'array'];
+    }
 
     /** @return HasMany<Branch, $this> */
     public function branches(): HasMany

@@ -66,6 +66,7 @@ $permissions = [
     'finance.periods.lock' => 'Lock and unlock accounting periods',
     'tracking.duty' => 'Clock on and off duty and share location while on duty',
     'tracking.view' => 'See where on-duty staff are',
+    'messages.view' => 'See SMS and WhatsApp messages sent to clients and staff',
     'reports.view' => 'View reports and audit evidence',
     'reports.export' => 'Export reports and audit evidence',
 ];
@@ -79,7 +80,7 @@ return [
         ]))],
         'dispatcher' => ['label' => 'Dispatcher', 'permissions' => [
             'clients.view', 'appointments.view', 'appointments.create', 'appointments.update',
-            'appointments.dispatch', 'appointments.cancel', 'equipment.view', 'tracking.view',
+            'appointments.dispatch', 'appointments.cancel', 'equipment.view', 'tracking.view', 'messages.view',
             'work_orders.view', 'work_orders.create', 'work_orders.issue', 'work_orders.cancel',
             'job_documents.issue', 'job_documents.return', 'job_documents.report_loss',
             'visits.view', 'visit_materials.view', 'visit_materials.issue',
@@ -108,7 +109,7 @@ return [
         ]],
         'sales' => ['label' => 'Sales / CRM', 'permissions' => [
             'clients.view', 'clients.create', 'clients.update', 'clients.sites.create',
-            'clients.sites.update', 'appointments.view', 'appointments.create',
+            'clients.sites.update', 'appointments.view', 'appointments.create', 'messages.view',
         ]],
         'accountant' => ['label' => 'Accountant', 'permissions' => [
             'clients.view', 'appointments.view', 'finance.view', 'finance.invoices.manage',
@@ -118,7 +119,7 @@ return [
         'auditor' => ['label' => 'Read-only auditor', 'permissions' => [
             'clients.view', 'appointments.view', 'inventory.view', 'equipment.view',
             'work_orders.view', 'visits.view', 'visit_materials.view', 'finance.view',
-            'reports.view', 'reports.export', 'activity.view',
+            'reports.view', 'reports.export', 'activity.view', 'messages.view',
         ]],
     ],
 ];

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Appointments\Actions\TransitionAppointmentStatus;
 use App\Domain\Audit\Actions\RecordAuditEvent;
+use App\Domain\Messaging\Actions\AppointmentNotifier;
 use App\Http\Requests\Appointments\CancelAppointmentRequest;
 use App\Http\Requests\Appointments\StoreAppointmentRequest;
 use App\Http\Requests\Appointments\TransitionAppointmentRequest;
@@ -112,9 +113,9 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function store(StoreAppointmentRequest $request, RecordAuditEvent $audit): RedirectResponse
+    public function store(StoreAppointmentRequest $request, RecordAuditEvent $audit, AppointmentNotifier $notifier): RedirectResponse
     {
-        $appointment = DB::transaction(function () use ($request, $audit): Appointment {
+        $appointment = DB::transaction(function () use ($request, $audit, $notifier): Appointment {
             $appointment = Appointment::create([
                 ...$request->appointmentAttributes(),
                 'organization_id' => $request->organizationId(),
@@ -124,6 +125,10 @@ class AppointmentController extends Controller
             ]);
             AppointmentStatusHistory::create(['organization_id' => $appointment->organization_id, 'appointment_id' => $appointment->id, 'from_status' => null, 'to_status' => 'scheduled', 'actor_id' => $request->user()->id, 'occurred_at' => now(), 'metadata' => ['source' => 'web']]);
             $audit->handle($request, $appointment->organization_id, 'appointment.created', $appointment, ['appointment_number' => $appointment->appointment_number, 'status' => 'scheduled']);
+            $notifier->scheduled($appointment, $request->user()->id);
+            if ($appointment->assigned_to !== null) {
+                $notifier->assigned($appointment, $request->user()->id);
+            }
 
             return $appointment;
         });
@@ -132,7 +137,7 @@ class AppointmentController extends Controller
         return to_route('appointments.index');
     }
 
-    public function update(UpdateAppointmentRequest $request, string $appointment, RecordAuditEvent $audit): RedirectResponse
+    public function update(UpdateAppointmentRequest $request, string $appointment, RecordAuditEvent $audit, AppointmentNotifier $notifier): RedirectResponse
     {
         $record = $this->findScoped($request, $appointment);
         if ($record->workOrders()->where('status', '!=', 'cancelled')->exists()) {
@@ -141,11 +146,18 @@ class AppointmentController extends Controller
         if (! in_array($record->status, ['scheduled', 'dispatched'], true)) {
             throw new ConflictHttpException('An appointment cannot be edited after field work has started.');
         }
-        DB::transaction(function () use ($request, $record, $audit): void {
+        DB::transaction(function () use ($request, $record, $audit, $notifier): void {
             $record->fill($request->appointmentAttributes());
             $changed = array_keys($record->getDirty());
             $record->save();
             $audit->handle($request, $record->organization_id, 'appointment.updated', $record, ['changed_fields' => $changed]);
+            if (in_array('scheduled_start', $changed, true)) {
+                $notifier->rescheduled($record, $request->user()->id);
+            }
+            if (in_array('assigned_to', $changed, true) && $record->assigned_to !== null) {
+                $record->unsetRelation('assignee');
+                $notifier->assigned($record, $request->user()->id);
+            }
         });
         Inertia::flash('toast', ['type' => 'success', 'message' => "Appointment {$record->appointment_number} updated."]);
 

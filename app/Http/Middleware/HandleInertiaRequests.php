@@ -100,6 +100,7 @@ class HandleInertiaRequests extends Middleware
             'equipment' => 'equipment.view',
             'team' => 'team.view',
             'activity' => 'activity.view',
+            'messages' => 'messages.view',
             'finance' => 'finance.view',
             'reports' => 'reports.view',
         ];

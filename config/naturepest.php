@@ -36,6 +36,12 @@ return [
         // the visit start/finish locations sealed into visit events are kept.
         'retention_days' => (int) env('NATUREPEST_TRACKING_RETENTION_DAYS', 90),
     ],
+    'messaging' => [
+        // 'log' writes messages to the application log; 'twilio' delivers SMS and WhatsApp (config/services.php).
+        'driver' => env('NATUREPEST_MESSAGING_DRIVER', 'log'),
+        // Prefixed to 10-digit national numbers when building E.164 recipients.
+        'default_country_code' => env('NATUREPEST_MESSAGING_COUNTRY_CODE', '91'),
+    ],
     'android' => [
         // The Play Store / APK wrapper (android/) opens the PWA as a Trusted Web Activity. The package name
         // and the SHA-256 fingerprints of its signing keys are published at /.well-known/assetlinks.json

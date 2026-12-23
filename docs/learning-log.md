@@ -201,3 +201,11 @@ This is an append-only record of findings that should influence later runs. Reco
 - Road routing needs a paid API and a data-sharing agreement; most demo sites have no map pin yet. Decision: suggest with straight-line nearest-neighbour from the earliest stop, append unpinned sites in time order, label distances "as the crow flies", and hand the real navigation to Google Maps through a multi-stop directions link.
 - Reordering must not race with the dispatcher's own changes. Decision: a manual order is accepted only when it names exactly the plannable stops of that technician-day; otherwise the request is rejected with a "reload the day" message instead of silently dropping a stop.
 - Adding a foreign key to `appointments` makes SQLite rebuild the table, and the immutability triggers that reference it then fail. Decision: `route_planned_by` is a plain integer column; the planner is also recorded in the audit event.
+
+## 2026-12-25 - outbound messaging (SMS / WhatsApp)
+
+- Texting clients without a record of what was sent would recreate the WhatsApp-from-personal-phones problem the product replaces. Decision: every message is an `outbound_messages` row before delivery, linked to its appointment or visit, with the provider result written back; the office reads it under Messages sent (ADR 0011).
+- No provider contract exists yet, and Indian SMS needs DLT registration that takes days. Decision: a `log` gateway is the default so the feature is complete and testable now; the UI states plainly that nothing reaches a phone until the driver is switched, instead of pretending.
+- Validation rule keys cannot address array keys that contain dots (`events.appointment.scheduled` is read as a nested path). Decision: the settings form submits the list of enabled event keys and the server rebuilds the full map.
+- Queued delivery after a rolled-back booking would message a client about a visit that does not exist. Decision: jobs are dispatched `afterCommit`, and an idempotency key per event guarantees a retry never sends twice.
+- A small team should not need Supervisor to send texts. Decision: the scheduler drains the queue every minute, so the one cron line already required for retention also delivers messages.

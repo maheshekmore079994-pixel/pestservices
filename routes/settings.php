@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\MessagingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -25,6 +26,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
     Route::inertia('settings/language', 'settings/language')->name('language.edit');
+    Route::get('settings/messaging', [MessagingController::class, 'edit'])->name('messaging.edit');
+    Route::put('settings/messaging', [MessagingController::class, 'update'])->name('messaging.update');
+    Route::post('settings/messaging/test', [MessagingController::class, 'test'])->name('messaging.test');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

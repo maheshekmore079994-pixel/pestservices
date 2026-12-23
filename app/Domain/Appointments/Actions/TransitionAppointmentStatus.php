@@ -3,6 +3,7 @@
 namespace App\Domain\Appointments\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditEvent;
+use App\Domain\Messaging\Actions\AppointmentNotifier;
 use App\Models\Appointment;
 use App\Models\AppointmentStatusHistory;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class TransitionAppointmentStatus
         'cancelled' => [],
     ];
 
-    public function __construct(private readonly RecordAuditEvent $audit) {}
+    public function __construct(private readonly RecordAuditEvent $audit, private readonly AppointmentNotifier $notifier) {}
 
     public function handle(Request $request, Appointment $appointment, string $toStatus, ?string $reason = null): Appointment
     {
@@ -60,6 +61,12 @@ class TransitionAppointmentStatus
                 'to_status' => $toStatus,
                 'reason' => $reason,
             ]);
+
+            if ($toStatus === 'en_route') {
+                $this->notifier->enRoute($locked, $request->user()?->id);
+            } elseif ($toStatus === 'cancelled') {
+                $this->notifier->cancelled($locked, $request->user()?->id);
+            }
 
             return $locked;
         });

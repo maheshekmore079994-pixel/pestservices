@@ -24,6 +24,7 @@ declare module '@inertiajs/core' {
                     | 'equipment'
                     | 'team'
                     | 'activity'
+                    | 'messages'
                     | 'finance'
                     | 'reports',
                     boolean

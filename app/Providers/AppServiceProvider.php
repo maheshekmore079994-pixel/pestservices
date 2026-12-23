@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domain\Messaging\Contracts\MessageGateway;
+use App\Domain\Messaging\Gateways\LogMessageGateway;
+use App\Domain\Messaging\Gateways\TwilioMessageGateway;
 use App\Domain\Visits\Contracts\AttachmentScanner;
 use App\Domain\Visits\Support\ClamAvAttachmentScanner;
 use App\Domain\Visits\Support\HeuristicAttachmentScanner;
@@ -21,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AttachmentScanner::class, fn (): AttachmentScanner => match ((string) config('naturepest.attachments.scanner', 'heuristic')) {
             'clamav' => $this->app->make(ClamAvAttachmentScanner::class),
             default => $this->app->make(HeuristicAttachmentScanner::class),
+        });
+        $this->app->bind(MessageGateway::class, fn (): MessageGateway => match ((string) config('naturepest.messaging.driver', 'log')) {
+            'twilio' => $this->app->make(TwilioMessageGateway::class),
+            default => $this->app->make(LogMessageGateway::class),
         });
     }
 
