@@ -1,0 +1,66 @@
+plugins {
+    id("com.android.application")
+}
+
+def twaHost = project.property("twaHost")
+def twaLaunchPath = project.property("twaLaunchPath")
+def twaLaunchUrl = "https://${twaHost}${twaLaunchPath}"
+
+// Release signing: provided through environment variables by CI (see .github/workflows/android.yml)
+// or a local keystore. Without them only the debug APK is built.
+def releaseStoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
+def hasReleaseSigning = releaseStoreFile != null && file(releaseStoreFile).exists()
+
+android {
+    namespace = project.property("twaApplicationId")
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = project.property("twaApplicationId")
+        minSdk = 24
+        targetSdk = 34
+        // Bump both for every store upload: versionCode must always increase.
+        versionCode = 1
+        versionName = "1.0.0"
+
+        resValue("string", "app_name", project.property("twaAppName"))
+        resValue("string", "twa_host", twaHost)
+        resValue("string", "twa_launch_url", twaLaunchUrl)
+        // Digital Asset Links statement pointing back at the site (quotes escaped for Android XML).
+        resValue("string", "asset_statements",
+            "[{\\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], " +
+            "\\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://${twaHost}\\"}}]")
+        resValue("color", "twa_theme", project.property("twaThemeColor"))
+        resValue("color", "twa_background", project.property("twaBackgroundColor"))
+        manifestPlaceholders = [twaHost: twaHost, twaLaunchUrl: twaLaunchUrl]
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile = file(releaseStoreFile)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
+}

@@ -64,6 +64,32 @@ class InventoryManagementTest extends TestCase
                 ->where('movements.data.0.product.sku', $product->sku));
     }
 
+    public function test_stock_filter_hides_products_with_nothing_on_hand(): void
+    {
+        [$user, $organization, $branch] = $this->member('owner');
+        $warehouse = $this->location($organization, $branch);
+        $stocked = $this->product($organization);
+        $batch = $this->batch($organization, $stocked);
+        $this->receipt($user, $organization, $stocked, $batch, $warehouse, '2', 'stocked-receipt');
+        $legacy = $this->product($organization, ['sku' => 'LEGACY-001', 'name' => 'Old workbook item']);
+
+        $this->actingAs($user)
+            ->get(route('inventory.index', ['stock' => 'in_stock']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('inventory/index', false)
+                ->has('products.data', 1)
+                ->where('products.data.0.id', $stocked->id)
+                ->where('filters.stock', 'in_stock'));
+
+        $this->actingAs($user)
+            ->get(route('inventory.index', ['stock' => 'empty']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('products.data', 1)
+                ->where('products.data.0.id', $legacy->id));
+    }
+
     public function test_permissions_are_deny_by_default(): void
     {
         [$user] = $this->member('auditor', []);

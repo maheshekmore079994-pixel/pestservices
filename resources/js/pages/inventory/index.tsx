@@ -114,6 +114,7 @@ type Props = {
         search?: string;
         status?: string;
         expiry?: string;
+        stock?: string;
         locationId?: string;
     };
     options: {
@@ -727,6 +728,7 @@ export default function InventoryIndex({
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? 'all');
     const [expiry, setExpiry] = useState(filters.expiry ?? 'all');
+    const [stock, setStock] = useState(filters.stock ?? 'all');
     const [locationId, setLocationId] = useState(filters.locationId ?? 'all');
     const locations = useMemo(
         () => new Map(options.locations.map((item) => [item.id, item])),
@@ -740,13 +742,14 @@ export default function InventoryIndex({
                 search,
                 status,
                 expiry,
+                stock,
                 location_id: locationId === 'all' ? undefined : locationId,
             },
             { preserveState: true, replace: true },
         );
     };
     const href = (page: number) =>
-        `/inventory?page=${page}&search=${encodeURIComponent(search)}&status=${status}&expiry=${expiry}&location_id=${locationId === 'all' ? '' : locationId}`;
+        `/inventory?page=${page}&search=${encodeURIComponent(search)}&status=${status}&expiry=${expiry}&stock=${stock}&location_id=${locationId === 'all' ? '' : locationId}`;
     const metricCards = [
         {
             icon: Boxes,
@@ -885,18 +888,21 @@ export default function InventoryIndex({
                                     value={status}
                                     onValueChange={setStatus}
                                 >
-                                    <SelectTrigger className="w-32">
+                                    <SelectTrigger
+                                        className="w-36"
+                                        aria-label="Product status"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {[
-                                            'all',
-                                            'active',
-                                            'inactive',
-                                            'recalled',
-                                        ].map((item) => (
+                                            ['all', 'All statuses'],
+                                            ['active', 'Active'],
+                                            ['inactive', 'Inactive'],
+                                            ['recalled', 'Recalled'],
+                                        ].map(([item, label]) => (
                                             <SelectItem key={item} value={item}>
-                                                {item}
+                                                {label}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -923,6 +929,25 @@ export default function InventoryIndex({
                                         </SelectItem>
                                         <SelectItem value="missing">
                                             Missing expiry
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Select value={stock} onValueChange={setStock}>
+                                    <SelectTrigger
+                                        className="w-40"
+                                        aria-label="Stock on hand"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">
+                                            Any quantity
+                                        </SelectItem>
+                                        <SelectItem value="in_stock">
+                                            In stock only
+                                        </SelectItem>
+                                        <SelectItem value="empty">
+                                            Nothing on hand
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>

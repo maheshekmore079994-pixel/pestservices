@@ -1,0 +1,7 @@
+// Nature Pest Services — Android wrapper (Trusted Web Activity).
+// This project contains no application code: it opens the installable web app
+// (admin.naturepestservices.com) full screen through Chrome. See ADR 0010 and
+// docs/runbooks/android-app.md.
+plugins {
+    id("com.android.application") version "8.5.2" apply false
+}

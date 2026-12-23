@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app_name, twa_host, twa_launch_url and asset_statements are generated from gradle.properties
+         by app/build.gradle so the domain is defined in one place. -->
+</resources>

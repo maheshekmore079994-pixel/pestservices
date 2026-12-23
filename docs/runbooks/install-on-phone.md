@@ -2,7 +2,7 @@
 
 Owner: office administrator. Takes about three minutes per phone. Written so it can be read aloud to a technician.
 
-The app is a web app that installs from the browser (ADR 0001). There is nothing to download from a store, and updates arrive automatically the next time the phone is online.
+The app is a web app that installs from the browser (ADR 0001). Updates arrive automatically the next time the phone is online. If you would rather send technicians an app file or a Play Store link, see `android-app.md`; it installs the same app with an ordinary **Install** button (ADR 0010).
 
 ## Before you start
 

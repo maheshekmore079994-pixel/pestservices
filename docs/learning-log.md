@@ -185,3 +185,12 @@ This is an append-only record of findings that should influence later runs. Reco
 - Navigation and phone links need no new data model: the shared visit presenter already joins site address, coordinates and contact phone, so the same row feeds the office tables and the field buttons. Deep links go to Google Maps directions with coordinates when present and the address otherwise.
 - Progress counters that reset at midnight hide carried-over work. Decision: the progress ring counts only today, and visits still open from earlier days stay in their own section rather than inflating or hiding the ring.
 - Office dashboards that gain a tracking feature need a door to it. Decision: the metric tile row adds "Technicians on duty" linking to the team view only for users with `tracking.view`; the row is flow-column so a seventh tile does not break the grid.
+
+## 2026-12-24 - Android wrapper and review-log closure
+
+- "Where is the Android app?" is a distribution question, not a capability question. The PWA already does everything the field needs on Android; what non-technical staff lack is an ordinary Install button. Decision: ship a Trusted Web Activity wrapper of the same site (ADR 0010) instead of a second client, with the asset-links statement served by Laravel from environment values so the package and the site stay in agreement.
+- A wrapper without a verified fingerprint still runs; it just shows Chrome's address bar. Decision: treat that as the documented degraded state and make the asset-links endpoint return an empty, valid list until a key exists, so nothing breaks before signing is set up.
+- Nobody on the team has Android Studio. Decision: build the APK and bundle in GitHub Actions (Ubuntu runners ship the Android SDK) so the deliverable is a downloadable artifact, and keep release signing behind repository secrets.
+- The "mm/dd/yyyy" complaint on phone date fields is Chrome's locale formatting, not the app's. Native pickers open the phone's own wheel in the phone's language; a custom calendar would be worse for the audience. Decision: closed as kept-on-purpose.
+- Zero-balance legacy rows made the stock page three times longer than its useful content. Decision: a "Stock on hand" filter (any, in stock only, nothing on hand) rather than hiding legacy rows outright, so the imported catalogue stays auditable.
+- The shared button's icon size was 36 px, below the 40 px touch guideline, and it was the source of every under-size target the review counted. Decision: raise it once in the shared component rather than per table.

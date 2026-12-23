@@ -54,13 +54,22 @@ class InventoryController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['all', 'active', 'inactive', 'recalled'])],
             'expiry' => ['nullable', Rule::in(['all', 'expired', 'expiring_30', 'expiring_90', 'missing'])],
+            'stock' => ['nullable', Rule::in(['all', 'in_stock', 'empty'])],
             'location_id' => ['nullable', Rule::in($locationIds)],
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
         $status = (string) ($filters['status'] ?? 'all');
         $expiry = (string) ($filters['expiry'] ?? 'all');
+        $stock = (string) ($filters['stock'] ?? 'all');
         $locationId = $filters['location_id'] ?? null;
         $scopedLocationIds = is_string($locationId) ? [$locationId] : $locationIds;
+        $positiveBalance = fn ($query) => $query
+            ->select(DB::raw(1))
+            ->from('stock_balances')
+            ->whereColumn('stock_balances.product_id', 'products.id')
+            ->where('stock_balances.organization_id', $organizationId)
+            ->whereIn('stock_balances.stock_location_id', $scopedLocationIds)
+            ->where('stock_balances.quantity', '>', 0);
 
         $products = Product::query()
             ->where('organization_id', $organizationId)
@@ -74,6 +83,8 @@ class InventoryController extends Controller
             ->when($expiry === 'expiring_30', fn ($query) => $query->whereHas('batches', fn ($query) => $query->whereBetween('expires_on', [today(), today()->addDays(30)])))
             ->when($expiry === 'expiring_90', fn ($query) => $query->whereHas('batches', fn ($query) => $query->whereBetween('expires_on', [today(), today()->addDays(90)])))
             ->when($expiry === 'missing', fn ($query) => $query->where('requires_expiry', true)->whereHas('batches', fn ($query) => $query->whereNull('expires_on')))
+            ->when($stock === 'in_stock', fn ($query) => $query->whereExists($positiveBalance))
+            ->when($stock === 'empty', fn ($query) => $query->whereNotExists($positiveBalance))
             ->withCount('barcodeTokens')
             ->with(['batches' => fn ($query) => $query->orderByRaw('expires_on is null, expires_on')->orderBy('lot_number')])
             ->orderBy('name')
@@ -143,7 +154,7 @@ class InventoryController extends Controller
                 'quarantinedBatches' => $this->scopedBatchCount($organizationId, $scopedLocationIds, fn ($query) => $query->where('product_batches.status', 'quarantined')),
                 'barcodeTokens' => BarcodeToken::query()->where('organization_id', $organizationId)->count(),
             ],
-            'filters' => ['search' => $search, 'status' => $status, 'expiry' => $expiry, 'locationId' => $locationId],
+            'filters' => ['search' => $search, 'status' => $status, 'expiry' => $expiry, 'stock' => $stock, 'locationId' => $locationId],
             'options' => [
                 'locations' => $locations->map(fn (StockLocation $location) => ['id' => $location->id, 'branchId' => $location->branch_id, 'type' => $location->type, 'code' => $location->code, 'name' => $location->name])->values(),
                 'branches' => $branches->map(fn ($branch) => ['id' => $branch->id, 'name' => $branch->name, 'code' => $branch->code])->values(),

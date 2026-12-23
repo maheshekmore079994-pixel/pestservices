@@ -399,3 +399,17 @@ Local check:
 
 - `php artisan serve` on http://127.0.0.1:8000 against the local MySQL database. Owner demo@naturepest.local / NaturePest!2026; technician 9876543210 (or amit@naturepest.local) / password.
 - Demo appointments are dated 21–22 Dec, so the technician sees them under "Still open from earlier days" rather than in today's ring.
+
+## 2026-12-24 — review-log closure and Android wrapper
+
+Completed:
+
+- Review log items 4.2, 7.1 and 7.2 closed: 40 px icon buttons via the shared button size, inventory "Stock on hand" filter, native date pickers kept on purpose.
+- Android wrapper (`android/`): Trusted Web Activity project opening the live site, adaptive icon and splash from the PWA icons, GitHub Actions workflow that builds a debug APK on every change and a signed release bundle when secrets exist.
+- `/.well-known/assetlinks.json` served from `naturepest.android.*` config; ADR 0010; `docs/runbooks/android-app.md`; phone install runbook points to it.
+
+Open:
+
+- 8.3 roadmap items (client portal, notifications, route ordering) stay deferred.
+- 8.4 environment gates: ClamAV staging rehearsal, real-device offline tests, package-to-base-unit conversions.
+- Android: create the signing key, add the four GitHub secrets, set `NATUREPEST_ANDROID_FINGERPRINTS` on the server, then publish through Play internal testing.

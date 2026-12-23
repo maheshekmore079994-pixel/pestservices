@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccessRoleController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\AssetLinksController;
 use App\Http\Controllers\BarcodeRegistryController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
@@ -32,6 +33,7 @@ Route::get('/admin', fn (Request $request) => $request->user() === null
     : to_route('dashboard'))->name('admin.entry');
 
 Route::patch('locale', [LocaleController::class, 'guest'])->name('locale.guest');
+Route::get('.well-known/assetlinks.json', AssetLinksController::class)->name('android.assetlinks');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

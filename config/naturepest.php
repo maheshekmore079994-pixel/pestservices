@@ -36,6 +36,16 @@ return [
         // the visit start/finish locations sealed into visit events are kept.
         'retention_days' => (int) env('NATUREPEST_TRACKING_RETENTION_DAYS', 90),
     ],
+    'android' => [
+        // The Play Store / APK wrapper (android/) opens the PWA as a Trusted Web Activity. The package name
+        // and the SHA-256 fingerprints of its signing keys are published at /.well-known/assetlinks.json
+        // so Android trusts the app to show the site full screen. Several fingerprints: comma separated.
+        'package_name' => env('NATUREPEST_ANDROID_PACKAGE', 'com.naturepestservices.field'),
+        'sha256_fingerprints' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('NATUREPEST_ANDROID_FINGERPRINTS', '')),
+        ))),
+    ],
     'sync' => [
         'max_batch_size' => 50,
         'max_clock_skew_minutes' => 5,
