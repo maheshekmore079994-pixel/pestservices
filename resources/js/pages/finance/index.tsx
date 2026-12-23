@@ -1721,6 +1721,7 @@ export default function FinanceWorkspace({
     options,
     can,
 }: Props) {
+    const [showAllPeriods, setShowAllPeriods] = useState(false);
     const [documentDialog, setDocumentDialog] = useState<{
         open: boolean;
         document: DocumentRow | null;
@@ -1793,12 +1794,9 @@ export default function FinanceWorkspace({
                 <section className="panel-enter grain relative overflow-hidden rounded-2xl hero-mesh p-6 shadow-lg shadow-black/10 md:p-8">
                     <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
                         <div className="max-w-2xl">
-                            <p className="eyebrow text-signal">
-                                Phase 4 · Finance ledger
-                            </p>
+                            <p className="eyebrow text-signal">Finance</p>
                             <h1 className="mt-3 font-display text-4xl leading-[1.05] tracking-tight md:text-5xl">
-                                Receivables, cash, and spend that reconcile to
-                                evidence
+                                Money in, money out, nothing lost
                             </h1>
                             <p className="mt-3 max-w-xl text-sm text-ink-foreground/75 md:text-base">
                                 Estimates, invoices, credit notes, and receipts
@@ -2790,61 +2788,94 @@ export default function FinanceWorkspace({
                         </CardHeader>
                         <CardContent className="p-0">
                             <ul className="divide-y text-sm">
-                                {periods.map((period) => (
-                                    <li
-                                        key={period.key}
-                                        className="flex items-center gap-3 px-5 py-2.5"
-                                    >
-                                        {period.locked ? (
-                                            <Lock className="size-4 text-primary" />
-                                        ) : (
-                                            <LockOpen className="size-4 text-muted-foreground" />
-                                        )}
-                                        <div className="min-w-0 flex-1">
-                                            <p className="font-medium">
-                                                {period.label}
-                                                <span className="text-xs font-normal text-muted-foreground">
-                                                    {' '}
-                                                    · {
-                                                        period.activity.invoices
-                                                    }{' '}
-                                                    inv ·{' '}
-                                                    {period.activity.payments}{' '}
-                                                    rcpt
-                                                </span>
-                                            </p>
-                                            {period.lastEvent && (
-                                                <p className="truncate text-xs text-muted-foreground">
-                                                    {readable(
-                                                        period.lastEvent.action,
-                                                    )}{' '}
-                                                    by {period.lastEvent.actor}:{' '}
-                                                    {period.lastEvent.reason}
-                                                </p>
+                                {periods
+                                    .filter(
+                                        (period, index) =>
+                                            showAllPeriods ||
+                                            index < 3 ||
+                                            period.locked,
+                                    )
+                                    .map((period) => (
+                                        <li
+                                            key={period.key}
+                                            className="flex items-center gap-3 px-5 py-2.5"
+                                        >
+                                            {period.locked ? (
+                                                <Lock className="size-4 text-primary" />
+                                            ) : (
+                                                <LockOpen className="size-4 text-muted-foreground" />
                                             )}
-                                        </div>
-                                        {can.lockPeriods && (
-                                            <Button
-                                                size="sm"
-                                                variant="ghost"
-                                                className="rounded-full"
-                                                onClick={() =>
-                                                    setPeriodAction({
-                                                        period,
-                                                        action: period.locked
-                                                            ? 'unlocked'
-                                                            : 'locked',
-                                                    })
-                                                }
-                                            >
-                                                {period.locked
-                                                    ? 'Unlock'
-                                                    : 'Lock'}
-                                            </Button>
-                                        )}
-                                    </li>
-                                ))}
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-medium">
+                                                    {period.label}
+                                                    <span className="text-xs font-normal text-muted-foreground">
+                                                        {' '}
+                                                        ·{' '}
+                                                        {
+                                                            period.activity
+                                                                .invoices
+                                                        }{' '}
+                                                        inv ·{' '}
+                                                        {
+                                                            period.activity
+                                                                .payments
+                                                        }{' '}
+                                                        rcpt
+                                                    </span>
+                                                </p>
+                                                {period.lastEvent && (
+                                                    <p className="truncate text-xs text-muted-foreground">
+                                                        {readable(
+                                                            period.lastEvent
+                                                                .action,
+                                                        )}{' '}
+                                                        by{' '}
+                                                        {period.lastEvent.actor}
+                                                        :{' '}
+                                                        {
+                                                            period.lastEvent
+                                                                .reason
+                                                        }
+                                                    </p>
+                                                )}
+                                            </div>
+                                            {can.lockPeriods && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="rounded-full"
+                                                    onClick={() =>
+                                                        setPeriodAction({
+                                                            period,
+                                                            action: period.locked
+                                                                ? 'unlocked'
+                                                                : 'locked',
+                                                        })
+                                                    }
+                                                >
+                                                    {period.locked
+                                                        ? 'Unlock'
+                                                        : 'Lock'}
+                                                </Button>
+                                            )}
+                                        </li>
+                                    ))}
                             </ul>
+                            {periods.length > 3 && (
+                                <div className="border-t p-3">
+                                    <Button
+                                        variant="ghost"
+                                        className="min-h-10 w-full"
+                                        onClick={() =>
+                                            setShowAllPeriods((value) => !value)
+                                        }
+                                    >
+                                        {showAllPeriods
+                                            ? 'Show recent months only'
+                                            : `Show all ${periods.length} months`}
+                                    </Button>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>

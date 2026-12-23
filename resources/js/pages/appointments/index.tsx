@@ -631,7 +631,10 @@ export default function AppointmentsIndex({
                                     value={status}
                                     onValueChange={setStatus}
                                 >
-                                    <SelectTrigger className="w-36">
+                                    <SelectTrigger
+                                        className="w-40"
+                                        aria-label="Visit status"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -645,8 +648,14 @@ export default function AppointmentsIndex({
                                             'completed',
                                             'cancelled',
                                         ].map((item) => (
-                                            <SelectItem key={item} value={item}>
-                                                {item.replaceAll('_', ' ')}
+                                            <SelectItem
+                                                key={item}
+                                                value={item}
+                                                className="capitalize"
+                                            >
+                                                {item === 'all'
+                                                    ? 'All statuses'
+                                                    : item.replaceAll('_', ' ')}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>

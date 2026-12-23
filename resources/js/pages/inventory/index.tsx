@@ -1108,6 +1108,7 @@ export default function InventoryIndex({
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
+                                                    aria-label="More actions"
                                                 >
                                                     <MoreHorizontal />
                                                 </Button>

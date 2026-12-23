@@ -368,3 +368,15 @@ Deployment note:
 Next:
 
 - Office polish from the review log; install guide for Android and iOS.
+
+## 2026-12-24 — office polish and phone install guide
+
+Completed:
+
+- Labelled inventory row menus, readable schedule status options with an "All statuses" label, plainer finance heading, and a collapsed accounting-period list (recent and locked months first).
+- Wrote `docs/runbooks/install-on-phone.md`: account setup, Android and iPhone home-screen installation, what the technician sees, and a troubleshooting table.
+- Updated the live review log statuses.
+
+Verification:
+
+- Frontend formatting, lint, TypeScript and production build passed; finance, inventory and schedule re-captured with no console errors or unlabeled buttons.
