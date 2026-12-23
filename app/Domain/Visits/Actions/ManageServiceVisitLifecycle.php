@@ -3,6 +3,7 @@
 namespace App\Domain\Visits\Actions;
 
 use App\Domain\Inventory\Support\MaterialAccounting;
+use App\Domain\Messaging\Actions\VisitNotifier;
 use App\Domain\Visits\Support\VisitCommandAuthorization;
 use App\Domain\WorkOrders\Support\CommandFingerprint;
 use App\Models\AppointmentStatusHistory;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 
 class ManageServiceVisitLifecycle
 {
-    public function __construct(private readonly VisitCommandAuthorization $authorization) {}
+    public function __construct(private readonly VisitCommandAuthorization $authorization, private readonly VisitNotifier $notifier) {}
 
     /** @param array<string, mixed> $data */
     public function start(array $data): ServiceVisit
@@ -223,6 +224,7 @@ class ManageServiceVisitLifecycle
             $this->transitionWorkOrder($workOrder, 'completed', 'completed', $data, $event->id);
             $this->updateAppointmentStatus($workOrder, 'completed', $data['actor_id'], (string) $data['reason'], 'visit_completed');
             $this->audit($event);
+            $this->notifier->completed($visit, (int) $data['actor_id']);
 
             return $event;
         });

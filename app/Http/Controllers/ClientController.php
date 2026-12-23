@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\Actions\RecordAuditEvent;
+use App\Domain\Portal\PortalLinks;
 use App\Http\Requests\Clients\ArchiveClientRequest;
 use App\Http\Requests\Clients\StoreClientRequest;
 use App\Http\Requests\Clients\UpdateClientRequest;
@@ -107,6 +108,8 @@ class ClientController extends Controller
                     'notes' => $client->notes,
                     'status' => $client->status,
                     'sitesCount' => $client->sites_count,
+                    'portalUrl' => app(PortalLinks::class)->homeUrl($client),
+                    'portalIssuedAt' => $client->portal_token_issued_at?->toIso8601String(),
                     'updatedAt' => $client->updated_at?->toIso8601String(),
                     'sites' => $client->sites->map(fn (ServiceSite $site) => [
                         'id' => $site->id,
@@ -294,6 +297,26 @@ class ClientController extends Controller
         $this->flashSuccess("Client {$record->code} archived.");
 
         return to_route('clients.index');
+    }
+
+    /** Creates the client's portal link, or replaces it when "rotate" is requested. */
+    public function portalLink(Request $request, OrganizationAccess $access, RecordAuditEvent $audit, PortalLinks $links): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($access->allows($user, 'clients.update'), 403);
+        $organizationId = $access->currentOrganizationId($user);
+        $record = $this->findClient($organizationId, (string) $request->route('client'));
+        $rotate = $request->boolean('rotate');
+        $existed = $record->portal_token !== null;
+
+        if ($rotate || ! $existed) {
+            $rotate && $existed ? $links->rotate($record) : $links->ensureToken($record);
+            $audit->handle($request, $organizationId, $existed ? 'client.portal_link.rotated' : 'client.portal_link.created', $record, ['client_code' => $record->code]);
+            $this->flashSuccess($existed ? 'Portal link reset. The old link no longer works.' : 'Portal link created.');
+        }
+
+        return back();
     }
 
     private function findClient(string $organizationId, string $clientId): Client

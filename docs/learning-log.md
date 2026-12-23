@@ -209,3 +209,11 @@ This is an append-only record of findings that should influence later runs. Reco
 - Validation rule keys cannot address array keys that contain dots (`events.appointment.scheduled` is read as a nested path). Decision: the settings form submits the list of enabled event keys and the server rebuilds the full map.
 - Queued delivery after a rolled-back booking would message a client about a visit that does not exist. Decision: jobs are dispatched `afterCommit`, and an idempotency key per event guarantees a retry never sends twice.
 - A small team should not need Supervisor to send texts. Decision: the scheduler drains the queue every minute, so the one cron line already required for retention also delivers messages.
+
+## 2026-12-25 - client portal
+
+- Clients will not create accounts to see a pest-control report; the link itself has to be the credential. Decision: one 48-character portal token per client, issued and reset by the office with audit events, read-only pages under `/portal/{token}` with no session (ADR 0012).
+- Showing a report before review would let a client read evidence that may still be corrected. Decision: the report body, photos and products used are served only for `completed` visits; earlier states render "being checked by our office" with no evidence.
+- Attachment URLs behind a login are useless in a WhatsApp message. Decision: the portal streams photos itself, scoped to the client's completed visits, photo kinds only, scan-clean only, current version only.
+- The "service done" text needs a destination. Decision: completing a visit issues the token if missing and queues `visit.completed` with the exact report URL, so messaging and portal ship together.
+- Larastan types an `array`-cast attribute without a docblock as `array{}|string`, which makes every offset read a reported error. Decision: declare `@property array<string, mixed>|null $evidence` on the version model instead of suppressing.

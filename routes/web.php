@@ -12,6 +12,7 @@ use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrganizationSetupController;
+use App\Http\Controllers\PortalController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoutePlanController;
@@ -37,6 +38,13 @@ Route::get('/admin', fn (Request $request) => $request->user() === null
 Route::patch('locale', [LocaleController::class, 'guest'])->name('locale.guest');
 Route::get('.well-known/assetlinks.json', AssetLinksController::class)->name('android.assetlinks');
 
+// Client portal: read-only pages opened from a per-client capability link (ADR 0012). No session.
+Route::prefix('portal')->middleware('throttle:120,1')->group(function () {
+    Route::get('{token}', [PortalController::class, 'home'])->name('portal.home');
+    Route::get('{token}/visits/{visit}', [PortalController::class, 'visit'])->name('portal.visit');
+    Route::get('{token}/attachments/{attachment}', [PortalController::class, 'attachment'])->name('portal.attachment');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('organization/setup', [OrganizationSetupController::class, 'create'])->name('organization.setup');
@@ -47,6 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
     Route::put('clients/{client}', [ClientController::class, 'update'])->name('clients.update');
     Route::patch('clients/{client}/archive', [ClientController::class, 'archive'])->name('clients.archive');
+    Route::post('clients/{client}/portal-link', [ClientController::class, 'portalLink'])->name('clients.portal-link');
     Route::post('clients/{client}/sites', [ServiceSiteController::class, 'store'])->name('clients.sites.store');
     Route::put('clients/{client}/sites/{site}', [ServiceSiteController::class, 'update'])->name('clients.sites.update');
     Route::patch('clients/{client}/sites/{site}/archive', [ServiceSiteController::class, 'archive'])->name('clients.sites.archive');

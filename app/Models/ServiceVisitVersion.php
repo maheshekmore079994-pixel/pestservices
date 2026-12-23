@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
+/**
+ * @property array<string, mixed>|null $evidence
+ */
 class ServiceVisitVersion extends Model
 {
     use HasUlids;

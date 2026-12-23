@@ -434,3 +434,15 @@ Completed:
 - ADR 0011, `docs/runbooks/messaging.md` (Twilio, DLT, WhatsApp templates, troubleshooting). Six feature tests; full suite 229 passing.
 
 Next: client portal (report link for the "service done" message), then the go-live runbook.
+
+## 2026-12-25 — client portal
+
+Completed:
+
+- `clients.portal_token`, `PortalLinks` (issue, rotate, URLs), guest routes `/portal/{token}`, `/portal/{token}/visits/{visit}`, `/portal/{token}/attachments/{attachment}` behind a per-IP throttle.
+- Office: "Client portal link" in the client row menu with copy, WhatsApp share, preview and reset; audit events `client.portal_link.created` / `.rotated`.
+- Client pages: home (sites, upcoming visits, report list with plain-language status) and sealed visit report (pests, areas, observations, actions, products used, recommendations, photos, checklist, acknowledgement, seal date, integrity code). Separate minimal layout, phone-first.
+- Completing a visit messages the client with the report link (`VisitNotifier`).
+- ADR 0012, `docs/runbooks/client-portal.md`, four feature tests; full suite 233 passing, PHPStan clean, build clean.
+
+Next: go-live runbook and deployment.

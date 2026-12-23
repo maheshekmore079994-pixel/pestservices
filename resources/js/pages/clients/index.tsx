@@ -6,7 +6,9 @@ import {
     CalendarClock,
     ChevronLeft,
     ChevronRight,
+    Copy,
     Eye,
+    Link2,
     Mail,
     MapPin,
     MoreHorizontal,
@@ -14,6 +16,7 @@ import {
     Phone,
     Plus,
     ReceiptIndianRupee,
+    RefreshCw,
     Search,
     ShieldCheck,
     UserRoundPlus,
@@ -102,6 +105,8 @@ type Client = {
     notes: string | null;
     status: string;
     sitesCount: number;
+    portalUrl: string | null;
+    portalIssuedAt: string | null;
     updatedAt: string;
     sites: Site[];
 };
@@ -438,6 +443,145 @@ function ClientDialog({
     );
 }
 
+function PortalLinkDialog({
+    client,
+    children,
+}: {
+    client: Client;
+    children: React.ReactNode;
+}) {
+    const [open, setOpen] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const [working, setWorking] = useState(false);
+    const issue = (rotate: boolean) => {
+        if (
+            rotate &&
+            !window.confirm(
+                'Reset the link? The old link stops working immediately and you will need to send the new one.',
+            )
+        ) {
+            return;
+        }
+        setWorking(true);
+        router.post(
+            `/clients/${client.id}/portal-link`,
+            { rotate },
+            { preserveScroll: true, onFinish: () => setWorking(false) },
+        );
+    };
+    const copy = async () => {
+        if (!client.portalUrl) return;
+        try {
+            await navigator.clipboard.writeText(client.portalUrl);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            window.prompt('Copy this link', client.portalUrl);
+        }
+    };
+    const whatsapp = client.portalUrl
+        ? `https://wa.me/${(client.phone ?? '')
+              .replace(/\D/g, '')
+              .replace(/^0/, '')
+              .replace(
+                  /^(\d{10})$/,
+                  '91$1',
+              )}?text=${encodeURIComponent(`Hello ${client.contactName ?? client.name}, here is your Nature Pest Services portal. Open it any time to see your visit reports and upcoming visits: ${client.portalUrl}`)}`
+        : null;
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Client portal link</DialogTitle>
+                    <DialogDescription>
+                        {client.name} can open this link on any phone to see
+                        upcoming visits and finished service reports. No login
+                        is needed, so share it only with the client.
+                    </DialogDescription>
+                </DialogHeader>
+                {client.portalUrl ? (
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2 rounded-xl border bg-muted/30 p-3">
+                            <Link2 className="size-4 shrink-0 text-emerald-700" />
+                            <code className="min-w-0 flex-1 truncate text-xs">
+                                {client.portalUrl}
+                            </code>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={copy}
+                            >
+                                <Copy /> {copied ? 'Copied' : 'Copy'}
+                            </Button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            {whatsapp && client.phone && (
+                                <Button
+                                    asChild
+                                    className="bg-emerald-700 hover:bg-emerald-800"
+                                >
+                                    <a
+                                        href={whatsapp}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <Phone /> Send on WhatsApp
+                                    </a>
+                                </Button>
+                            )}
+                            <Button variant="outline" asChild>
+                                <a
+                                    href={client.portalUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <Eye /> Preview
+                                </a>
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                type="button"
+                                disabled={working}
+                                onClick={() => issue(true)}
+                            >
+                                <RefreshCw /> Reset link
+                            </Button>
+                        </div>
+                        {client.portalIssuedAt && (
+                            <p className="text-xs text-muted-foreground">
+                                Issued{' '}
+                                {new Intl.DateTimeFormat('en-IN', {
+                                    dateStyle: 'medium',
+                                }).format(new Date(client.portalIssuedAt))}
+                                . Clients also receive this link automatically
+                                when a visit report is completed, if messaging
+                                is on.
+                            </p>
+                        )}
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        <p className="text-sm text-muted-foreground">
+                            No link has been created yet.
+                        </p>
+                        <Button
+                            type="button"
+                            disabled={working}
+                            onClick={() => issue(false)}
+                            className="bg-emerald-700 hover:bg-emerald-800"
+                        >
+                            <Link2 /> Create portal link
+                        </Button>
+                    </div>
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function ClientsIndex(props: Props) {
     const data = Array.isArray(props.clients)
         ? props.clients
@@ -754,6 +898,20 @@ export default function ClientsIndex(props: Props) {
                                                             Edit client
                                                         </DropdownMenuItem>
                                                     </ClientDialog>
+                                                )}
+                                                {props.permissions.update && (
+                                                    <PortalLinkDialog
+                                                        client={client}
+                                                    >
+                                                        <DropdownMenuItem
+                                                            onSelect={(event) =>
+                                                                event.preventDefault()
+                                                            }
+                                                        >
+                                                            <Link2 /> Client
+                                                            portal link
+                                                        </DropdownMenuItem>
+                                                    </PortalLinkDialog>
                                                 )}
                                                 {props.permissions.archive &&
                                                     client.status !==
