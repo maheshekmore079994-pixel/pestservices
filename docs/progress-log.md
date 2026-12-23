@@ -380,3 +380,22 @@ Completed:
 Verification:
 
 - Frontend formatting, lint, TypeScript and production build passed; finance, inventory and schedule re-captured with no console errors or unlabeled buttons.
+
+## 2026-12-24 — technician My day spotlight, journey strip, team-on-duty tile
+
+Completed:
+
+- Rewrote the technician home as "My day": progress ring, duty toggle, open-materials shortcut, "Up next" spotlight with relative timing, address, access notes, Navigate and Call, numbered list of the rest, day-complete and empty states with the mascot.
+- Added a five-step journey strip and Navigate and Call buttons to field-mode visit cards; the shared visit presenter now exposes scheduled end, priority, instructions, client and site contact phone, address, coordinates and access instructions.
+- Owner dashboard: "Technicians on duty" tile linking to Team on the ground (tracking viewers only), metric tiles become links when they have a destination, setup tasks separated from exceptions.
+- Demo seeder grants the technician `tracking.duty`.
+
+Verification:
+
+- `composer test` 216 tests pass; Pint and PHPStan clean; frontend format, lint, TypeScript and production build pass.
+- Technician My day and visits, and owner dashboard, captured from the local MySQL app on port 8000 at phone and desktop widths: no console errors, overflow or unlabeled buttons.
+
+Local check:
+
+- `php artisan serve` on http://127.0.0.1:8000 against the local MySQL database. Owner demo@naturepest.local / NaturePest!2026; technician 9876543210 (or amit@naturepest.local) / password.
+- Demo appointments are dated 21–22 Dec, so the technician sees them under "Still open from earlier days" rather than in today's ring.

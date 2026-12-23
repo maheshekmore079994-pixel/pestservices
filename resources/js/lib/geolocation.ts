@@ -69,6 +69,20 @@ export function deviceId(): string {
     }
 }
 
+export function directionsUrl(site: {
+    latitude: number | null;
+    longitude: number | null;
+    address: string;
+    name: string;
+}) {
+    const destination =
+        site.latitude !== null && site.longitude !== null
+            ? `${site.latitude},${site.longitude}`
+            : `${site.name}, ${site.address}`;
+
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+}
+
 export function mapsUrl(latitude: string | number, longitude: string | number) {
     return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
 }

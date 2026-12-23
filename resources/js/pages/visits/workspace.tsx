@@ -10,6 +10,8 @@ import {
     FileCheck2,
     FileText,
     MapPin,
+    Navigation,
+    Phone,
     Paperclip,
     Play,
     RotateCcw,
@@ -32,9 +34,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { currentPosition } from '@/lib/geolocation';
+import { currentPosition, directionsUrl } from '@/lib/geolocation';
 import { useTranslation } from '@/lib/i18n';
 import { enqueue, type OutboxCommandType } from '@/lib/outbox';
+import { cn } from '@/lib/utils';
 import {
     Select,
     SelectContent,
@@ -56,9 +59,27 @@ export type VisitRow = {
         number: string;
         serviceType: string;
         scheduledStart: string;
+        scheduledEnd: string | null;
+        priority: string | null;
+        instructions: string | null;
     };
-    client: { code: string; name: string };
-    site: { code: string; name: string; city: string };
+    client: {
+        code: string;
+        name: string;
+        phone: string | null;
+        contactName: string | null;
+    };
+    site: {
+        code: string;
+        name: string;
+        city: string;
+        address: string;
+        phone: string | null;
+        contactName: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        accessInstructions: string | null;
+    };
     startedAt: string | null;
     submittedAt: string | null;
     completedAt: string | null;
@@ -1061,6 +1082,72 @@ function AttachmentPanel({
     );
 }
 
+const journeySteps = [
+    'ready',
+    'in_progress',
+    'submitted',
+    'reviewed',
+    'completed',
+] as const;
+
+/** Five dots that tell a technician where this visit is, without any ledger words. */
+export function JourneyStrip({ status }: { status: string }) {
+    const { t } = useTranslation();
+    const labels: Record<(typeof journeySteps)[number], string> = {
+        ready: t('stepReady'),
+        in_progress: t('stepWorking'),
+        submitted: t('stepSent'),
+        reviewed: t('stepChecked'),
+        completed: t('stepDone'),
+    };
+    const needsFix = status === 'correction_required';
+    const index = needsFix
+        ? 1
+        : Math.max(
+              0,
+              journeySteps.indexOf(status as (typeof journeySteps)[number]),
+          );
+
+    return (
+        <ol
+            className="flex items-center gap-1"
+            aria-label={`Progress: ${needsFix ? t('needsFix') : labels[journeySteps[index]]}`}
+        >
+            {journeySteps.map((step, position) => {
+                const reached = position <= index;
+                const current = position === index;
+                return (
+                    <li
+                        key={step}
+                        className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                    >
+                        <span
+                            className={cn(
+                                'h-1.5 w-full rounded-full transition-colors',
+                                reached
+                                    ? needsFix && current
+                                        ? 'bg-amber-500'
+                                        : 'bg-primary'
+                                    : 'bg-muted',
+                            )}
+                        />
+                        <span
+                            className={cn(
+                                'truncate text-[10px] leading-3',
+                                current
+                                    ? 'font-semibold text-foreground'
+                                    : 'text-muted-foreground',
+                            )}
+                        >
+                            {current && needsFix ? t('needsFix') : labels[step]}
+                        </span>
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
 export function VisitCard({
     row,
     mode,
@@ -1132,6 +1219,7 @@ export function VisitCard({
                                 {row.appointment.serviceType}
                             </p>
                         </div>
+                        {fieldMode && <JourneyStrip status={row.status} />}
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
                                 <MapPin className="size-3.5" /> {row.site.name},{' '}
@@ -1227,6 +1315,40 @@ export function VisitCard({
                                 >
                                     <CheckCircle2 /> {t('completeVisit')}
                                 </Button>
+                            )}
+                        {fieldMode &&
+                            ['ready', 'in_progress'].includes(row.status) && (
+                                <div className="grid grid-cols-2 gap-2">
+                                    <Button
+                                        variant="outline"
+                                        className="min-h-11"
+                                        asChild
+                                    >
+                                        <a
+                                            href={directionsUrl(row.site)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        >
+                                            <Navigation /> {t('navigate')}
+                                        </a>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="min-h-11"
+                                        disabled={!row.site.phone}
+                                        asChild={Boolean(row.site.phone)}
+                                    >
+                                        {row.site.phone ? (
+                                            <a href={`tel:${row.site.phone}`}>
+                                                <Phone /> {t('call')}
+                                            </a>
+                                        ) : (
+                                            <span>
+                                                <Phone /> {t('call')}
+                                            </span>
+                                        )}
+                                    </Button>
+                                </div>
                             )}
                         {!fieldMode && (
                             <Button

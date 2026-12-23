@@ -7,6 +7,7 @@ import {
     CheckCircle2,
     ChevronRight,
     CircleDotDashed,
+    LocateFixed,
     QrCode,
     ShieldCheck,
     UserRoundCheck,
@@ -68,6 +69,7 @@ type DashboardProps = {
     statusBreakdown: StatusPoint[];
     attention: AttentionItem[];
     setupTasks: { key: string; label: string; count: number; href: string }[];
+    team: { onDuty: number; onVisit: number } | null;
     upcomingVisits: UpcomingVisit[];
     hasOrganization: boolean;
 };
@@ -100,6 +102,24 @@ const statusBar: Record<string, string> = {
     cancelled: 'bg-muted-foreground/40',
 };
 
+function MetricTile({
+    href,
+    className,
+    children,
+}: {
+    href?: string;
+    className: string;
+    children: React.ReactNode;
+}) {
+    return href ? (
+        <Link href={href} className={className}>
+            {children}
+        </Link>
+    ) : (
+        <div className={className}>{children}</div>
+    );
+}
+
 const attentionTone: Record<AttentionItem['tone'], string> = {
     critical:
         'bg-destructive/10 text-destructive ring-1 ring-destructive/20 dark:bg-destructive/15',
@@ -129,6 +149,7 @@ export default function Dashboard({
     statusBreakdown,
     attention,
     setupTasks,
+    team,
     upcomingVisits,
     hasOrganization,
 }: DashboardProps) {
@@ -151,6 +172,7 @@ export default function Dashboard({
         icon: Icon;
         tone: string;
         bar: string;
+        href?: string;
     }[] = [
         {
             label: t('activeClients'),
@@ -194,6 +216,18 @@ export default function Dashboard({
             tone: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
             bar: 'bg-chart-5',
         },
+        ...(team
+            ? [
+                  {
+                      label: 'Technicians on duty',
+                      value: team.onDuty,
+                      icon: LocateFixed,
+                      tone: 'bg-lime-500/15 text-lime-800 dark:text-lime-300',
+                      bar: 'bg-lime-500',
+                      href: '/team/live',
+                  },
+              ]
+            : []),
     ];
     const trendMaximum = Math.max(
         1,
@@ -280,12 +314,16 @@ export default function Dashboard({
                     </div>
                 </section>
 
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col">
                     {metricCards.map(
-                        ({ label, value, icon: Icon, tone, bar }, index) => (
-                            <div
+                        (
+                            { label, value, icon: Icon, tone, bar, href },
+                            index,
+                        ) => (
+                            <MetricTile
                                 key={label}
-                                className={`panel-enter stat-tile panel-enter-delay-${Math.min(index, 3)} p-4`}
+                                href={href}
+                                className={`panel-enter stat-tile panel-enter-delay-${Math.min(index, 3)} block p-4`}
                             >
                                 <div className="flex items-start justify-between gap-3">
                                     <div
@@ -297,13 +335,13 @@ export default function Dashboard({
                                 <p className="mt-3 text-3xl font-semibold tracking-tight tabular">
                                     {value}
                                 </p>
-                                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                <p className="mt-0.5 text-xs leading-tight text-muted-foreground">
                                     {label}
                                 </p>
                                 <span
                                     className={`absolute inset-x-0 bottom-0 h-1 ${bar} opacity-80`}
                                 />
-                            </div>
+                            </MetricTile>
                         ),
                     )}
                 </div>

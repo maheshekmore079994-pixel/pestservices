@@ -25,8 +25,8 @@ class VisitRows
     {
         return [
             'branch:id,code,name', 'primaryTechnician:id,name',
-            'appointment:id,client_id,service_site_id,appointment_number,scheduled_start,service_type',
-            'appointment.client:id,code,name', 'appointment.site:id,code,name,city',
+            'appointment:id,client_id,service_site_id,appointment_number,scheduled_start,scheduled_end,service_type,priority,instructions',
+            'appointment.client:id,code,name,phone,contact_name', 'appointment.site:id,code,name,city,address_line_1,address_line_2,postal_code,phone,contact_name,latitude,longitude,access_instructions',
             'materialAllocations:id,work_order_id,status,issued_quantity,unit_code',
             'jobDocuments:id,work_order_id,status,document_type,code_original',
         ];
@@ -47,9 +47,23 @@ class VisitRows
                 'name' => $order->primaryTechnician->name,
                 'active' => $this->technicianIsActive($order),
             ],
-            'appointment' => ['id' => $order->appointment->id, 'number' => $order->appointment->appointment_number, 'scheduledStart' => $order->appointment->scheduled_start->toIso8601String(), 'serviceType' => $order->appointment->service_type],
-            'client' => ['code' => $order->appointment->client->code, 'name' => $order->appointment->client->name],
-            'site' => ['code' => $order->appointment->site->code, 'name' => $order->appointment->site->name, 'city' => $order->appointment->site->city],
+            'appointment' => [
+                'id' => $order->appointment->id, 'number' => $order->appointment->appointment_number,
+                'scheduledStart' => $order->appointment->scheduled_start->toIso8601String(),
+                'scheduledEnd' => $order->appointment->scheduled_end->toIso8601String(),
+                'serviceType' => $order->appointment->service_type, 'priority' => $order->appointment->priority,
+                'instructions' => $order->appointment->instructions,
+            ],
+            'client' => ['code' => $order->appointment->client->code, 'name' => $order->appointment->client->name, 'phone' => $order->appointment->client->phone, 'contactName' => $order->appointment->client->contact_name],
+            'site' => [
+                'code' => $order->appointment->site->code, 'name' => $order->appointment->site->name, 'city' => $order->appointment->site->city,
+                'address' => trim(implode(', ', array_filter([$order->appointment->site->address_line_1, $order->appointment->site->address_line_2, $order->appointment->site->city, $order->appointment->site->postal_code]))),
+                'phone' => $order->appointment->site->phone ?: $order->appointment->client->phone,
+                'contactName' => $order->appointment->site->contact_name ?: $order->appointment->client->contact_name,
+                'latitude' => $order->appointment->site->latitude === null ? null : (float) $order->appointment->site->latitude,
+                'longitude' => $order->appointment->site->longitude === null ? null : (float) $order->appointment->site->longitude,
+                'accessInstructions' => $order->appointment->site->access_instructions,
+            ],
             'startedAt' => $visit?->started_at?->toIso8601String(), 'submittedAt' => $visit?->submitted_at?->toIso8601String(),
             'revision' => $visit?->currentVersion?->revision,
             'evidence' => $visit?->currentVersion?->evidence,

@@ -144,6 +144,12 @@ class DashboardController extends Controller
             'visitTrend' => $visitTrend,
             'statusBreakdown' => $statusBreakdown,
             'attention' => $attention,
+            'team' => $access->allows($user, 'tracking.view') ? [
+                'onDuty' => DB::table('duty_sessions')->where('organization_id', $organizationId)->where('status', 'on_duty')->whereNull('ended_at')
+                    ->when(! $isAdministrator, fn ($query) => $query->whereIn('user_id', fn ($sub) => $sub->select('user_id')->from('branch_user')->whereIn('branch_id', $branchIds)))
+                    ->distinct()->count('user_id'),
+                'onVisit' => DB::table('service_visits')->where('organization_id', $organizationId)->whereIn('branch_id', $branchIds)->where('status', 'in_progress')->distinct()->count('started_by'),
+            ] : null,
             'setupTasks' => $setupTasks,
             'upcomingVisits' => $upcomingVisits,
             'hasOrganization' => true,
@@ -230,6 +236,7 @@ class DashboardController extends Controller
             'visitTrend' => [],
             'statusBreakdown' => [],
             'attention' => [],
+            'team' => null,
             'setupTasks' => [],
             'upcomingVisits' => [],
             'hasOrganization' => false,

@@ -65,6 +65,7 @@ class BrowserDemoSeeder extends Seeder
             'visits.execute.assigned' => true,
             'visit_materials.view' => true,
             'visit_materials.record_outcome' => true,
+            'tracking.duty' => true,
         ];
         $organization->users()->attach($technician->id, ['role' => 'technician', 'permissions' => json_encode($technicianPermissions), 'joined_at' => now()]);
         $branch->users()->attach($owner->id, ['role' => 'branch_manager', 'permissions' => json_encode(['*'])]);
