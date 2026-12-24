@@ -11,12 +11,12 @@ pick_php() {
     local candidate
     for candidate in "${PHP_BIN:-}" /opt/cpanel/ea-php84/root/usr/bin/php /opt/cpanel/ea-php83/root/usr/bin/php "$(command -v php || true)"; do
         [ -n "$candidate" ] && [ -x "$candidate" ] || continue
-        if [ "$("$candidate" -r 'echo PHP_VERSION_ID >= 80300 ? "ok" : "old";')" = "ok" ]; then
+        if [ "$("$candidate" -r 'echo PHP_VERSION_ID >= 80400 ? "ok" : "old";')" = "ok" ]; then
             echo "$candidate"
             return
         fi
     done
-    echo "No PHP 8.3 or newer found. Run again as: PHP_BIN=/path/to/php bash deploy.sh" >&2
+    echo "No PHP 8.4 or newer found. Run again as: PHP_BIN=/path/to/php bash deploy.sh" >&2
     exit 1
 }
 

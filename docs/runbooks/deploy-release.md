@@ -9,7 +9,7 @@ This release carries five migrations since the 2026-12-23 live build, a new sche
 1. **HTTPS is required, not optional.** Browser install ("Add to Home screen"), the offline service worker, phone location sharing, copy-to-clipboard and the Android wrapper all refuse to work on plain `http://`. If the site still answers on `http://admin.naturepestservices.com`, put a certificate in front of it first (Let's Encrypt is free) and set `APP_URL=https://admin.naturepestservices.com`. Portal links and message texts are built from `APP_URL`, so a wrong value sends clients to the wrong address.
 2. Take a backup (`backup-restore.md`, section 1) and confirm the archive opens.
 3. Tell the office the site will be read-only for about five minutes. Technicians with the offline outbox keep working; their uploads sync afterwards.
-4. Confirm the server has PHP 8.3+, Composer 2, MySQL 8 and, if you build on the server, Node 22. CI builds with exactly these (`.github/workflows/tests.yml`).
+4. Confirm the server has PHP 8.4+, Composer 2, MySQL 8 and, if you build on the server, Node 22. CI builds with exactly these (`.github/workflows/tests.yml`).
 
 ## 1. Build
 

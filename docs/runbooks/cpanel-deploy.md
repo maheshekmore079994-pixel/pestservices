@@ -44,14 +44,14 @@ Open cPanel → **Terminal**. Replace `USER` with your cPanel username wherever 
     cd ~/naturepest && bash deploy.sh
     ```
 
-    The script finds PHP 8.3 by itself. If it says no PHP 8.3 was found, ask the host which path to use and run `PHP_BIN=/that/path bash deploy.sh`.
+    The script finds PHP 8.4 by itself. If it says no PHP 8.4 was found, ask the host which path to use and run `PHP_BIN=/that/path bash deploy.sh`.
 
 6. **Point the domain at the new folder.** cPanel → **Domains** → `admin.naturepestservices.com` → Manage → Document Root → `naturepest/public` → Update. The site now serves the git copy. The old folder can be deleted after a week of normal use.
 
 7. **Cron.** cPanel → **Cron Jobs** → add, every minute (`* * * * *`):
 
     ```
-    cd /home/USER/naturepest && /opt/cpanel/ea-php83/root/usr/bin/php artisan schedule:run >/dev/null 2>&1
+    cd /home/USER/naturepest && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >/dev/null 2>&1
     ```
 
     Use the PHP path `deploy.sh` printed in step 5. This one line delivers messages and prunes location data. Remove any older cron that pointed at the old folder.
