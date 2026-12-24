@@ -44,11 +44,11 @@ jobs:
           php artisan key:generate --ansi
           npm ci
 
-      - name: Test
-        run: composer test
-
       - name: Build production assets
         run: npm run build
+
+      - name: Test
+        run: composer test
 
       - name: Publish release branch
         run: |
