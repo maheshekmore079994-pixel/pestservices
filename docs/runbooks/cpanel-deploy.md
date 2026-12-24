@@ -6,25 +6,22 @@ How it works: every push to `main` runs the tests on GitHub and, if they pass, p
 
 ## One-time set-up
 
-Open cPanel → **Terminal**. Replace `USER` with your cPanel username wherever it appears.
+Open cPanel → **Terminal**. Replace `USER` with your cPanel username wherever it appears. Note: the GitHub repository is currently **public**; anyone can read the code (never the `.env`, photos or database, which are not in git). Make it private in GitHub → Settings → General → Danger zone when you prefer, then do step 2.
 
-1. **Give the server read access to the GitHub repo.**
+1. **Clone the release branch next to, not inside, `public_html`.** The repository is public, so no key or password is needed:
+
+    ```bash
+    git clone --branch release https://github.com/maheshekmore079994-pixel/pestservices.git ~/naturepest
+    ```
+
+2. **Only if the repository is ever made private:** create a key on the server and register it as a read-only deploy key.
 
     ```bash
     ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
     cat ~/.ssh/id_ed25519.pub
     ```
 
-    Copy the printed line. On GitHub open the repo → Settings → Deploy keys → Add deploy key → paste, leave "Allow write access" off, save.
-
-2. **Clone the release branch next to, not inside, `public_html`.**
-
-    ```bash
-    git clone --branch release git@github.com:maheshekmore079994-pixel/pestservices.git ~/naturepest
-    ```
-
-    If this hangs or says "port 22 blocked", the host does not allow outgoing SSH. Use HTTPS instead: on GitHub make a fine-grained personal access token with read access to this one repository, then
-    `git clone --branch release https://TOKEN@github.com/maheshekmore079994-pixel/pestservices.git ~/naturepest`.
+    GitHub → repo → Settings → Deploy keys → Add deploy key → paste the printed line, keep write access off. Then switch the remote: `cd ~/naturepest && git remote set-url origin git@github.com:maheshekmore079994-pixel/pestservices.git`. If outgoing SSH is blocked by the host, use a fine-grained personal access token in an HTTPS URL instead.
 
 3. **Bring over the live settings and files.** Find where the current site lives (the folder that contains `artisan` and `.env`):
 
