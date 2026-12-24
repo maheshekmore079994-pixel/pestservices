@@ -454,3 +454,8 @@ Next: go-live runbook and deployment.
 ## 2026-12-25 — git deployment from cPanel
 
 - `release` workflow publishes tested code plus built assets on the `release` branch; `deploy.sh` on the server pulls it, installs packages, migrates, verifies integrity and rebuilds caches with the site in maintenance mode. Runbook: `docs/runbooks/cpanel-deploy.md`.
+
+## 2026-12-25 — first git-based deployment to live
+
+- `~/admin.naturepestservices.com` on the cPanel host adopted in place (`git init`, fetch `release`, `git reset --hard`), `.env` extended, `bash deploy.sh` run: five migrations applied, integrity check 62/62 triggers and no violations, site live on build of `ea63d3d`. Verified from outside: login page serves the new asset hashes, asset-links and manifest answer, portal routes respond.
+- Still to do on the host: cron entry for `schedule:run`, AutoSSL for the subdomain, then `APP_URL` to https and one more `deploy.sh`.
