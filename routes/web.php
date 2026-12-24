@@ -9,6 +9,7 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\GetAppController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrganizationSetupController;
@@ -108,6 +109,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('team', [TeamController::class, 'store'])->name('team.store');
     Route::patch('team/{user}', [TeamController::class, 'update'])->name('team.update');
     Route::get('messages', MessageController::class)->name('messages.index');
+    Route::get('get-app', GetAppController::class)->name('get-app');
     Route::get('team/live', [TrackingController::class, 'live'])->name('team.live');
     Route::post('tracking/duty/start', [TrackingController::class, 'clockOn'])->name('tracking.duty.start');
     Route::post('tracking/duty/end', [TrackingController::class, 'clockOff'])->name('tracking.duty.end');

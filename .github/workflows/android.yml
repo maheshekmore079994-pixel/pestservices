@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -51,7 +51,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
 
       - name: Build signed release bundle
         if: env.HAS_KEYSTORE == 'true'
@@ -60,7 +60,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon bundleRelease assembleRelease
+        run: gradle --no-daemon bundleRelease assembleRelease -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -77,3 +77,17 @@ jobs:
           path: |
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
+
+      # A stable public download link for the "Get the app" page:
+      # https://github.com/<owner>/<repo>/releases/latest/download/naturepest-field.apk
+      - name: Publish signed APK as the latest release
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk naturepest-field.apk
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest naturepest-field.apk \
+            --title "Nature Pest Android app (build ${{ github.run_number }})" \
+            --notes "Signed Android package of the Nature Pest field app. Install from the Get the app page inside the application." \
+            --latest

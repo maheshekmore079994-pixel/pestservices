@@ -229,3 +229,9 @@ This is an append-only record of findings that should influence later runs. Reco
 - Deploying untested code is the main risk of push-to-deploy. Decision: the release branch only moves when `composer test` passes in the same workflow run.
 - cPanel's default `php` is often 7.x while the app needs 8.3. Decision: `deploy.sh` probes the EasyApache 8.4/8.3 binaries before falling back to `php`, and runs composer through the chosen binary.
 - The lock file was resolved on a PHP 8.4 machine and pins Symfony 8.1, which needs PHP 8.4.1, while CI and `composer.json` said 8.3; every CI run since then failed at `composer install`. Decision: the project requires PHP 8.4 everywhere (composer.json, workflows, `deploy.sh`, runbooks) rather than downgrading forty packages to fit an older runtime.
+
+## 2026-12-25 - Android build and in-app install
+
+- The Android workflow had never built: in a Groovy double-quoted string `\\"` is an escaped backslash followed by a string terminator, so the asset-links JSON broke parsing of `app/build.gradle` and Gradle reported the error at `android {`. Found by building locally with the command-line SDK after GitHub refused anonymous log access. Decision: write `\\\"` so the APK resource carries `\"`, verified with `aapt2 dump resources`.
+- Debug-signed APKs cannot update each other and never pass asset-links verification. Decision: one persistent release key, kept outside the repository with the backups; the workflow publishes the signed APK as the GitHub release `android-latest` so a permanent download link exists, and the version code is the workflow run number so every build is an upgrade.
+- "Download the app" must live inside the application, not in a runbook. Decision: a **Get the app** page for every role with the browser install prompt when the browser offers it, platform steps otherwise, the signed APK button when `NATUREPEST_ANDROID_APK_URL` is set, and a one-tap share of the link to a colleague.

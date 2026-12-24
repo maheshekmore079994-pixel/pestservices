@@ -460,3 +460,13 @@ Next: go-live runbook and deployment.
 - `~/admin.naturepestservices.com` on the cPanel host adopted in place (`git init`, fetch `release`, `git reset --hard`), `.env` extended, `bash deploy.sh` run: five migrations applied, integrity check 62/62 triggers and no violations, site live on build of `ea63d3d`. Verified from outside: login page serves the new asset hashes, asset-links and manifest answer, portal routes respond.
 - Still to do on the host: cron entry for `schedule:run`, AutoSSL for the subdomain, then `APP_URL` to https and one more `deploy.sh`.
 - 2026-12-24 evening: Let's Encrypt certificate issued and installed for `admin.naturepestservices.com` with acme.sh (AutoSSL is disabled on the GoDaddy account). HTTPS verified from outside: login 200, issuer Let's Encrypt, valid to 2027-03-24, auto-renewal cron in place.
+
+## 2026-12-25 — Get the app page and Android release pipeline
+
+Completed:
+
+- `/get-app` (`GetAppController`, `pages/get-app.tsx`, `lib/install-prompt.ts`): install prompt, per-platform steps in en/hi/mr, Android APK download when configured, share and copy link. Linked from the user menu and the sidebar for every role.
+- Android: `app/build.gradle` quoting fixed (first successful build), version code from the CI run number, workflow publishes the signed APK as release `android-latest`; release signing key generated and stored outside the repository (`F:\Mahesh\naturepest-android-signing`).
+- `docs/runbooks/android-app.md` rewritten for the key, the release link and the in-app page; `NATUREPEST_ANDROID_APK_URL` added to config and `.env.example`.
+
+Next: owner adds the four signing secrets in GitHub, runs the android workflow, then sets the fingerprint and APK URL on the server.

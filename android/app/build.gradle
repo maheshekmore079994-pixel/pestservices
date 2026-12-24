@@ -19,17 +19,17 @@ android {
         applicationId = project.property("twaApplicationId")
         minSdk = 24
         targetSdk = 34
-        // Bump both for every store upload: versionCode must always increase.
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI passes -PversionCode=<run number> so every build is an upgrade of the previous one.
+        versionCode = (project.findProperty("versionCode") ?: "1").toString().toInteger()
+        versionName = (project.findProperty("versionName") ?: "1.0.0").toString()
 
         resValue("string", "app_name", project.property("twaAppName"))
         resValue("string", "twa_host", twaHost)
         resValue("string", "twa_launch_url", twaLaunchUrl)
         // Digital Asset Links statement pointing back at the site (quotes escaped for Android XML).
         resValue("string", "asset_statements",
-            "[{\\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], " +
-            "\\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://${twaHost}\\"}}]")
+            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], " +
+            "\\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${twaHost}\\\"}}]")
         resValue("color", "twa_theme", project.property("twaThemeColor"))
         resValue("color", "twa_background", project.property("twaBackgroundColor"))
         manifestPlaceholders = [twaHost: twaHost, twaLaunchUrl: twaLaunchUrl]

@@ -14,6 +14,7 @@ import {
     ReceiptIndianRupee,
     ScanBarcode,
     ShieldCheck,
+    Smartphone,
     UsersRound,
     UserRoundCog,
     Warehouse,
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
+import { useTranslation } from '@/lib/i18n';
 
 function LedgerSeal() {
     return (
@@ -52,6 +54,7 @@ function LedgerSeal() {
 }
 
 export function AppSidebar() {
+    const { t } = useTranslation();
     const authorization = usePage().props.authorization;
     const modules = authorization.modules;
     const fieldMode = authorization.fieldMode;
@@ -328,6 +331,8 @@ export function AppSidebar() {
                 },
             ],
         });
+
+    items.push({ title: t('getApp'), href: '/get-app', icon: Smartphone });
 
     return (
         <Sidebar collapsible="icon" variant="inset">
