@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys the latest release to this server. Run from the cPanel Terminal:
-#   cd ~/naturepest && bash deploy.sh
+#   cd ~/admin.naturepestservices.com && bash deploy.sh
 # What it does: pulls the `release` branch (code + built assets published by GitHub Actions),
 # installs PHP packages, applies migrations, checks ledger integrity, rebuilds caches.
 # It never touches .env or storage/. See docs/runbooks/cpanel-deploy.md.

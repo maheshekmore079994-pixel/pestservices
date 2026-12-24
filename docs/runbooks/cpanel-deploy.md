@@ -1,62 +1,60 @@
 # Runbook: deploying from the cPanel Terminal with git
 
-Owner: the product owner. One-time set-up takes about 20 minutes. After that, a release is `git push` on the laptop and one command in the browser Terminal. No zips, no file manager.
+Owner: the product owner. One-time set-up takes about 15 minutes. After that, a release is `git push` on the laptop and one command in the browser Terminal. No zips, no file manager.
 
-How it works: every push to `main` runs the tests on GitHub and, if they pass, publishes the code together with the built assets on a branch called `release`. The server never builds anything; `deploy.sh` pulls that branch and runs the migrations and caches. `.env`, uploaded photos and backups stay on the server and are never overwritten.
+Facts this runbook is written for (confirmed 2026-12-25): the whole Laravel app was uploaded by hand to `~/admin.naturepestservices.com`; the subdomain's document root is `~/admin.naturepestservices.com/public`; the GitHub repository is public; the host offers the cPanel Terminal.
 
-## One-time set-up
+How it works: every push to `main` runs the tests on GitHub and, if they pass, publishes the code together with the built assets on a branch called `release`. The server never builds anything. `deploy.sh` pulls that branch into the existing folder and runs the migrations and caches. `.env`, uploaded photos (`storage/app`) and `vendor/` are not in git, so git never touches them.
 
-Open cPanel → **Terminal**. Replace `USER` with your cPanel username wherever it appears. Note: the GitHub repository is currently **public**; anyone can read the code (never the `.env`, photos or database, which are not in git). Make it private in GitHub → Settings → General → Danger zone when you prefer, then do step 2.
+## One-time set-up: turn the existing folder into a git checkout
 
-1. **Clone the release branch next to, not inside, `public_html`.** The repository is public, so no key or password is needed:
+No new folder and no document-root change. The existing folder becomes a git checkout in place.
 
-    ```bash
-    git clone --branch release https://github.com/maheshekmore079994-pixel/pestservices.git ~/naturepest
-    ```
+1. **Back up first.** cPanel → Backup → Download a Home Directory Backup, and Download a MySQL Database Backup for the app's database. Keep both until the new flow has run for a week.
 
-2. **Only if the repository is ever made private:** create a key on the server and register it as a read-only deploy key.
+2. **Check the PHP version.** cPanel → MultiPHP Manager → the row for `admin.naturepestservices.com`. It must be 8.4. If it is lower, change it there; if 8.4 is not offered, ask the host before going on.
 
-    ```bash
-    ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
-    cat ~/.ssh/id_ed25519.pub
-    ```
-
-    GitHub → repo → Settings → Deploy keys → Add deploy key → paste the printed line, keep write access off. Then switch the remote: `cd ~/naturepest && git remote set-url origin git@github.com:maheshekmore079994-pixel/pestservices.git`. If outgoing SSH is blocked by the host, use a fine-grained personal access token in an HTTPS URL instead.
-
-3. **Bring over the live settings and files.** Find where the current site lives (the folder that contains `artisan` and `.env`):
+3. **Connect the folder to GitHub.** cPanel → Terminal, then exactly these lines. The second to fourth lines create git bookkeeping inside the folder and download the release; nothing is replaced yet.
 
     ```bash
-    find ~ -maxdepth 3 -name artisan -not -path "*/naturepest/*"
+    cd ~/admin.naturepestservices.com
+    git init
+    git remote add origin https://github.com/maheshekmore079994-pixel/pestservices.git
+    git fetch origin release
     ```
 
-    With that folder as `OLD`:
+4. **Switch the files to the release.** This replaces the app's PHP, JavaScript and CSS files with the released versions. It leaves `.env`, `storage/`, `vendor/` and anything else not in git exactly as they are.
 
     ```bash
-    cp OLD/.env ~/naturepest/.env
-    cp -a OLD/storage/app/. ~/naturepest/storage/app/
+    git reset --hard origin/release
     ```
 
-4. **Update `.env`** with `nano ~/naturepest/.env`: set `APP_URL=https://admin.naturepestservices.com`, `APP_ENV=production`, `APP_DEBUG=false`, and add the new keys listed in `deploy-release.md` section 2. Save with Ctrl+O, Enter, Ctrl+X.
+5. **Add the new settings.** `nano .env`, go to the end, add the lines below, then Ctrl+O, Enter, Ctrl+X. Also set `APP_DEBUG=false`, and set `APP_URL` to the https address once HTTPS is on (step 8).
 
-5. **First deploy.** This installs PHP packages and applies the migrations against the live database, so do it at a quiet moment.
+    ```dotenv
+    NATUREPEST_MESSAGING_DRIVER=log
+    NATUREPEST_MESSAGING_COUNTRY_CODE=91
+    NATUREPEST_ANDROID_PACKAGE=com.naturepestservices.field
+    NATUREPEST_ANDROID_FINGERPRINTS=
+    ```
+
+6. **First deploy.** Puts the site in maintenance mode, installs PHP packages (downloads Composer once if the host has none), applies the migrations to the live database, checks ledger integrity, rebuilds caches, brings the site back. Do it at a quiet moment.
 
     ```bash
-    cd ~/naturepest && bash deploy.sh
+    bash deploy.sh
     ```
 
-    The script finds PHP 8.4 by itself. If it says no PHP 8.4 was found, ask the host which path to use and run `PHP_BIN=/that/path bash deploy.sh`.
+    The script finds PHP 8.4 by itself and prints the path it used. If it says no PHP 8.4 was found, the Terminal's PHP differs from the website's; run `PHP_BIN=/opt/cpanel/ea-php84/root/usr/bin/php bash deploy.sh`.
 
-6. **Point the domain at the new folder.** cPanel → **Domains** → `admin.naturepestservices.com` → Manage → Document Root → `naturepest/public` → Update. The site now serves the git copy. The old folder can be deleted after a week of normal use.
-
-7. **Cron.** cPanel → **Cron Jobs** → add, every minute (`* * * * *`):
+7. **Cron.** cPanel → Cron Jobs → add, every minute (`* * * * *`), using the PHP path the script printed and your cPanel username in place of `USER`:
 
     ```
-    cd /home/USER/naturepest && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >/dev/null 2>&1
+    cd /home/USER/admin.naturepestservices.com && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >/dev/null 2>&1
     ```
 
-    Use the PHP path `deploy.sh` printed in step 5. This one line delivers messages and prunes location data. Remove any older cron that pointed at the old folder.
+    This one line delivers messages and prunes location data.
 
-8. **HTTPS.** cPanel → **SSL/TLS Status** → tick the subdomain → Run AutoSSL. Until this is green, phone install, offline mode and location sharing do not work.
+8. **HTTPS.** cPanel → SSL/TLS Status → tick the subdomain → Run AutoSSL. Then set `APP_URL=https://admin.naturepestservices.com` in `.env` and run `bash deploy.sh` once more so the cached config picks it up. Until HTTPS is on, phone install, offline mode and location sharing do not work.
 
 ## Every release after that
 
@@ -66,10 +64,10 @@ On the laptop:
 git push origin main
 ```
 
-Wait for the **release** workflow to go green on GitHub (Actions tab, two to four minutes). Then in cPanel → Terminal:
+Wait for the **release** workflow to go green on GitHub (Actions tab, three to five minutes). Then in cPanel → Terminal:
 
 ```bash
-cd ~/naturepest && bash deploy.sh
+cd ~/admin.naturepestservices.com && bash deploy.sh
 ```
 
 The site is in maintenance mode for the few seconds the migrations and caches take. The script prints the commit it deployed. Finish with the smoke test in `deploy-release.md` section 6.
@@ -77,6 +75,7 @@ The site is in maintenance mode for the few seconds the migrations and caches ta
 ## If something goes wrong
 
 - **The workflow is red.** Nothing was published; the server is untouched. Fix the failing test and push again.
-- **`deploy.sh` stops with an error.** The site stays in maintenance mode so nobody writes data against a half-applied release. Read the message, fix it, run `bash deploy.sh` again. To go back to the previous code without fixing anything: `git reset --hard HEAD@{1} && php artisan up` is **not** enough once migrations ran; follow `deploy-release.md` section 7 instead.
-- **"Permission denied (publickey)".** The deploy key was not added to GitHub, or was added to a different repo. Repeat step 1.
-- **Pages show the old design after a deploy.** The document root still points at the old folder (step 6), or the browser cached the old service worker; reload twice.
+- **`deploy.sh` stops with an error.** The site stays in maintenance mode so nobody writes data against a half-applied release. Read the message, fix it, run `bash deploy.sh` again. For a full rollback follow `deploy-release.md` section 7.
+- **`git reset --hard` complains about untracked files that would be overwritten.** Those are hand-uploaded copies of files git now owns. Move them aside (`mkdir ~/old-copies && mv <file> ~/old-copies/`) and run the command again.
+- **Pages show the old design after a deploy.** The browser cached the old service worker; reload twice, or clear site data.
+- **The repository is made private later.** Create a key on the server (`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`, then `cat ~/.ssh/id_ed25519.pub`), add it under GitHub → repo → Settings → Deploy keys (read-only), and run `git remote set-url origin git@github.com:maheshekmore079994-pixel/pestservices.git`.
