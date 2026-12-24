@@ -54,7 +54,17 @@ No new folder and no document-root change. The existing folder becomes a git che
 
     This one line delivers messages and prunes location data.
 
-8. **HTTPS.** cPanel → SSL/TLS Status → tick the subdomain → Run AutoSSL. Then set `APP_URL=https://admin.naturepestservices.com` in `.env` and run `bash deploy.sh` once more so the cached config picks it up. Until HTTPS is on, phone install, offline mode and location sharing do not work.
+8. **HTTPS.** AutoSSL is disabled on this GoDaddy account (`uapi SSL start_autossl_check` answers "You do not have the feature autossl"), so the certificate comes from Let's Encrypt through acme.sh, installed with cPanel's own SSL installer. Done once on 2026-12-24; acme.sh added its own cron and renews and re-installs the certificate every 60 days by itself.
+
+    ```bash
+    curl -s https://get.acme.sh | sh -s email=office@naturepestservices.com
+    ~/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+    ~/.acme.sh/acme.sh --issue -d admin.naturepestservices.com -w ~/admin.naturepestservices.com/public
+    export DEPLOY_cpanel_user=yr00vbzma6jd
+    ~/.acme.sh/acme.sh --deploy -d admin.naturepestservices.com --deploy-hook cpanel_uapi
+    ```
+
+    Two `warn [uapi] ... hooks2 ... exit 255` lines during deploy are a cPanel hook script failing after the install; the certificate is installed regardless (`Successfully deployed certificate to 1 of 1 sites`). Then set `APP_URL=https://admin.naturepestservices.com` in `.env`, run `bash deploy.sh`, and turn on **Force HTTPS Redirect** for the subdomain under cPanel → Domains. To check renewal later: `~/.acme.sh/acme.sh --list`.
 
 ## Every release after that
 

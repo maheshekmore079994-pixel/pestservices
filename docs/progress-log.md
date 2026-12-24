@@ -459,3 +459,4 @@ Next: go-live runbook and deployment.
 
 - `~/admin.naturepestservices.com` on the cPanel host adopted in place (`git init`, fetch `release`, `git reset --hard`), `.env` extended, `bash deploy.sh` run: five migrations applied, integrity check 62/62 triggers and no violations, site live on build of `ea63d3d`. Verified from outside: login page serves the new asset hashes, asset-links and manifest answer, portal routes respond.
 - Still to do on the host: cron entry for `schedule:run`, AutoSSL for the subdomain, then `APP_URL` to https and one more `deploy.sh`.
+- 2026-12-24 evening: Let's Encrypt certificate issued and installed for `admin.naturepestservices.com` with acme.sh (AutoSSL is disabled on the GoDaddy account). HTTPS verified from outside: login 200, issuer Let's Encrypt, valid to 2027-03-24, auto-renewal cron in place.
