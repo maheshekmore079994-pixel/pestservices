@@ -450,3 +450,7 @@ Next: go-live runbook and deployment.
 ## 2026-12-25 — go-live runbook
 
 - `docs/runbooks/deploy-release.md`: HTTPS prerequisite, build paths (server or local upload), full `.env` checklist for messaging, Android and portal, ordered release commands with integrity gate, single cron line that also drains the message queue, post-deploy people set-up, phone smoke test, rollback rule (never `migrate:rollback` in production), and the 8.4 items that stay open.
+
+## 2026-12-25 — git deployment from cPanel
+
+- `release` workflow publishes tested code plus built assets on the `release` branch; `deploy.sh` on the server pulls it, installs packages, migrates, verifies integrity and rebuilds caches with the site in maintenance mode. Runbook: `docs/runbooks/cpanel-deploy.md`.

@@ -222,3 +222,9 @@ This is an append-only record of findings that should influence later runs. Reco
 
 - The live site answers on plain HTTP. Installable PWA, service worker, geolocation and clipboard are all HTTPS-only in Chrome, so none of the technician work shipped this week functions on the current address. Decision: HTTPS is step 0 of the deployment runbook, before any build or migration.
 - Rolling back migrations in production would delete messages, route plans and portal tokens that are append-only by policy. Decision: code rollback only; additive schema stays, and data rollback means restoring a backup.
+
+## 2026-12-25 - git deployment from cPanel
+
+- Shared hosting has PHP but no Node, and the owner was uploading `public/build` as a zip by hand. Decision: GitHub Actions builds and force-pushes a `release` branch (code plus `public/build`); the server only ever `git reset --hard`s to it, so a deploy is one command in the browser Terminal and nothing is built or edited on the server.
+- Deploying untested code is the main risk of push-to-deploy. Decision: the release branch only moves when `composer test` passes in the same workflow run.
+- cPanel's default `php` is often 7.x while the app needs 8.3. Decision: `deploy.sh` probes the EasyApache 8.4/8.3 binaries before falling back to `php`, and runs composer through the chosen binary.

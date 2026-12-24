@@ -13,6 +13,8 @@ This release carries five migrations since the 2026-12-23 live build, a new sche
 
 ## 1. Build
 
+Preferred: the git-based flow in `cpanel-deploy.md`, where GitHub Actions builds and the server runs `deploy.sh`. The manual paths below remain for hosts where that is not possible.
+
 Build where Node is available, then ship the result. Either path produces the same `public/build` folder.
 
 **On the server or a build box:**
