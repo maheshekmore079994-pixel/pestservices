@@ -1,0 +1,1 @@
+import{a as e,o as t}from"./createLucideIcon-DayVqCJZ.js";import n from"./workspace-D2yY63-g.js";var r=t(),i=e();function a(e){let t=(0,r.c)(2),a;return t[0]===e?a=t[1]:(a=(0,i.jsx)(n,{...e,mode:`review`}),t[0]=e,t[1]=a),a}a.layout={breadcrumbs:[{title:`Visit review & close`,href:`/visit-reviews`}]};export{a as default};
