@@ -25,8 +25,18 @@ use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\VisitMaterialController;
 use App\Http\Controllers\WorkOrderController;
+use App\Http\Middleware\EnsureActiveStaffMembership;
+use App\Http\Middleware\HandleAppearance;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetUserLocale;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', fn (Request $request) => $request->user() === null
     ? to_route('login')
@@ -37,7 +47,21 @@ Route::get('/admin', fn (Request $request) => $request->user() === null
     : to_route('dashboard'))->name('admin.entry');
 
 Route::patch('locale', [LocaleController::class, 'guest'])->name('locale.guest');
-Route::get('.well-known/assetlinks.json', AssetLinksController::class)->name('android.assetlinks');
+// A public JSON file for Android and Google's verifier: no session, no cookies, no Inertia.
+Route::get('.well-known/assetlinks.json', AssetLinksController::class)
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+        HandleAppearance::class,
+        EnsureActiveStaffMembership::class,
+        SetUserLocale::class,
+        HandleInertiaRequests::class,
+        AddLinkHeadersForPreloadedAssets::class,
+    ])
+    ->name('android.assetlinks');
 
 // Client portal: read-only pages opened from a per-client capability link (ADR 0012). No session.
 Route::prefix('portal')->middleware('throttle:120,1')->group(function () {

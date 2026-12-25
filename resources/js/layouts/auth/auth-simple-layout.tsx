@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { LockKeyhole, ScanLine, ShieldCheck, WifiOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { isStandalone } from '@/lib/install-prompt';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -26,6 +28,10 @@ export default function AuthSimpleLayout({
     title,
     description,
 }: AuthLayoutProps) {
+    // Inside the installed app (home-screen install or the Android package) the install hint is noise.
+    const [installed, setInstalled] = useState(false);
+    useEffect(() => setInstalled(isStandalone()), []);
+
     return (
         <main className="relative min-h-svh overflow-hidden bg-emerald-950 text-white">
             <div className="auth-orb auth-orb-one" />
@@ -136,10 +142,13 @@ export default function AuthSimpleLayout({
                         <div className="rounded-2xl border bg-card p-5 shadow-xl shadow-black/5 sm:p-6">
                             {children}
                         </div>
-                        <p className="mt-5 text-center text-xs text-muted-foreground">
-                            Works on your phone too: open this page in Chrome or
-                            Safari and choose “Add to Home screen”.
-                        </p>
+                        {!installed && (
+                            <p className="mt-5 text-center text-xs text-muted-foreground">
+                                Works on your phone too: open this page in
+                                Chrome or Safari and choose “Add to Home
+                                screen”.
+                            </p>
+                        )}
                     </div>
                 </section>
             </div>

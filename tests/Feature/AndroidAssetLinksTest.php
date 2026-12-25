@@ -35,6 +35,6 @@ class AndroidAssetLinksTest extends TestCase
 
     public function test_asset_links_do_not_require_a_session(): void
     {
-        $this->get('/.well-known/assetlinks.json')->assertOk();
+        $this->get('/.well-known/assetlinks.json')->assertOk()->assertHeaderMissing('Set-Cookie');
     }
 }
