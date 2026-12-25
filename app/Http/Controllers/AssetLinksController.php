@@ -31,8 +31,10 @@ class AssetLinksController extends Controller
             ],
         ]];
 
+        // Chrome fetches this file itself and honours the cache header, so keep it short: a longer
+        // value made a corrected statement invisible to already-installed apps for a full hour.
         return response()
             ->json($statements)
-            ->header('Cache-Control', 'public, max-age=3600');
+            ->header('Cache-Control', 'public, max-age=300');
     }
 }
