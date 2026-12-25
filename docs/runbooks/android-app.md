@@ -8,12 +8,12 @@ The Android app is the same web app, wrapped so it installs like any other app. 
 
 There are three ways to get it on a phone.
 
-| Way                                   | Who it suits                                | What you need                                                        |
-| ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
-| **A. Install from Chrome**            | Any phone, no files to send                 | Nothing. Follow `install-on-phone.md`.                               |
-| **A2. Download from "Get the app"**   | Any phone; the file comes from our own site | Nothing. The signed APK ships with every release (see below).        |
-| **B. Test APK from GitHub**           | Trying a change to the wrapper itself       | Access to the repository's _Actions_ tab                             |
-| **C. Signed release / Play Store**    | Publishing on Play                          | The signing key (exists) and a Play Console account (₹ one-time fee) |
+| Way                                 | Who it suits                                | What you need                                                        |
+| ----------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
+| **A. Install from Chrome**          | Any phone, no files to send                 | Nothing. Follow `install-on-phone.md`.                               |
+| **A2. Download from "Get the app"** | Any phone; the file comes from our own site | Nothing. The signed APK ships with every release (see below).        |
+| **B. Test APK from GitHub**         | Trying a change to the wrapper itself       | Access to the repository's _Actions_ tab                             |
+| **C. Signed release / Play Store**  | Publishing on Play                          | The signing key (exists) and a Play Console account (₹ one-time fee) |
 
 ## A2. The APK that ships with the website (current setup, 2026-12-25)
 
