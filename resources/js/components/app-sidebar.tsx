@@ -36,16 +36,23 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 import { useTranslation } from '@/lib/i18n';
+import type React from 'react';
 import { useEffect } from 'react';
 
 export function AppSidebar() {
     const { t } = useTranslation();
     const { setOpenMobile } = useSidebar();
-    // On a phone the sidebar is a drawer opened from the "More" tab: close it once a page was chosen.
+    // On a phone the sidebar is a drawer opened from the "More" tab: close it once a page was chosen,
+    // including a tap on the page that is already open (no navigation happens then).
     useEffect(
         () => router.on('navigate', () => setOpenMobile(false)),
         [setOpenMobile],
     );
+    const closeOnLink = (event: React.MouseEvent<HTMLElement>) => {
+        if ((event.target as HTMLElement).closest('a[href]')) {
+            setOpenMobile(false);
+        }
+    };
     const authorization = usePage().props.authorization;
     const modules = authorization.modules;
     const fieldMode = authorization.fieldMode;
@@ -338,7 +345,7 @@ export function AppSidebar() {
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarHeader>
-            <SidebarContent>
+            <SidebarContent onClickCapture={closeOnLink}>
                 <NavMain items={items} />
             </SidebarContent>
             <SidebarFooter>
