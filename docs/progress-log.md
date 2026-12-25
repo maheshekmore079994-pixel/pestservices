@@ -490,3 +490,9 @@ Completed:
 - Full suite 235 passing, PHPStan clean, build clean; deployed by the owner through `bash deploy.sh`.
 
 Next: signed-in walkthrough of the technician screens inside the Android app on the phone; Play Store listing when the owner wants it.
+
+## 2026-12-25 — signed-in phone walkthrough and partner pack
+
+- Walked every main page inside the installed Android app on the owner's phone (dashboard, clients, schedule, visits, materials, stock, equipment, finance, reports, team, team live, messages, activity, get the app, settings): all render full screen with live data and no errors.
+- Bug found and fixed on the phone: the menu drawer opened from the "More" tab stayed open after choosing a page. `AppSidebar` now closes it on every Inertia navigation. Deployed.
+- Partner pack produced outside the repository in `tmp/partner-walkthrough/`: getting-started PDF (install, sign in, the five tabs, first-week order, good to know), 16 phone screenshots, and a 75-second screen recording made on the phone with touch indicators.
