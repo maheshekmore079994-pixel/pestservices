@@ -480,3 +480,13 @@ Completed:
 - Review log: items 5.2 and 8.1 were already delivered; statuses corrected. Open: 8.4 environment gates only.
 
 Next: owner deploys (`bash deploy.sh`), installs the APK on one phone and confirms it opens full screen; then Play Store listing if wanted.
+
+## 2026-12-25 — Android app verified on a real phone, security headers
+
+Completed:
+
+- Live asset-links fixed (empty env value no longer overrides the release-key fingerprint), five-minute cache, no cookies on the statement route. Confirmed with Google's verification service and on the owner's phone: the installed app opens full screen, no browser bar.
+- Baseline security headers on every response (`SecurityHeaders` middleware, test). Login hides the "Add to Home screen" hint inside the installed app.
+- Full suite 235 passing, PHPStan clean, build clean; deployed by the owner through `bash deploy.sh`.
+
+Next: signed-in walkthrough of the technician screens inside the Android app on the phone; Play Store listing when the owner wants it.

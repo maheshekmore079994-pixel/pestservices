@@ -242,3 +242,10 @@ This is an append-only record of findings that should influence later runs. Reco
 - The signing-key fingerprint is not a secret (it is published at `/.well-known/assetlinks.json`), so it belongs in config as the default rather than in every environment's `.env`.
 - The GitHub-hosted build failed at "Build debug APK" while the identical build passed locally; logs are not readable anonymously and posting them publicly was ruled out. The one environmental difference is the SDK on the runner image, so the workflow now installs `platforms;android-34` and `build-tools;34.0.0` explicitly and runs Gradle with `--stacktrace`.
 - Login screens for non-technical staff should have one path. Passkey sign-in and language choice moved out of the login page into Settings, where each person sets them once.
+
+## 2026-12-25 - why the installed Android app showed a browser bar
+
+- Chrome verifies a Trusted Web Activity by downloading the site's `/.well-known/assetlinks.json` itself and it honours that response's `Cache-Control`. The live server had an empty `NATUREPEST_ANDROID_FINGERPRINTS=` line, so the file said "no app is trusted"; after the config fix the phone kept the empty copy for the full hour we had set, and Google's own verification service cached it too. Decision: an empty env value now falls back to the release key, and the statement is served with a five-minute lifetime, so a correction reaches installed phones quickly.
+- Verified on a real phone over USB debugging (Xiaomi, Android 16, Chrome 159): after the cache expired the app opens full screen with the app's status-bar colour and its own icon, and the back button leaves the app rather than showing a browser tab.
+- Public JSON such as the asset-links statement must not start a session or set cookies; the route now runs without the session, CSRF and Inertia middleware.
+- The live site had no security headers at all. Decision: `SecurityHeaders` middleware on every web response (HSTS when HTTPS, nosniff, SAMEORIGIN frames, strict referrer policy, camera and geolocation limited to our own origin).
