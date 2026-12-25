@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
     Boxes,
@@ -31,13 +31,21 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 import { useTranslation } from '@/lib/i18n';
+import { useEffect } from 'react';
 
 export function AppSidebar() {
     const { t } = useTranslation();
+    const { setOpenMobile } = useSidebar();
+    // On a phone the sidebar is a drawer opened from the "More" tab: close it once a page was chosen.
+    useEffect(
+        () => router.on('navigate', () => setOpenMobile(false)),
+        [setOpenMobile],
+    );
     const authorization = usePage().props.authorization;
     const modules = authorization.modules;
     const fieldMode = authorization.fieldMode;
