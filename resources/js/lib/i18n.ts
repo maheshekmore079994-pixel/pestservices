@@ -153,8 +153,10 @@ const messages = {
         shareText: 'Install the Nature Pest app from this link:',
         installIphone: 'Install on iPhone',
         installAndroid: 'Install on Android',
-        installDesktop: 'Install on this computer',
+        installDesktop: 'Desktop app (Windows and Mac)',
         installHint: 'Takes about ten seconds. No app store needed.',
+        installDesktopHint:
+            'Opens in its own window from the Start menu or Dock, like any program. Same app, updates itself.',
         stepAndroid1: 'Open this page in Chrome.',
         stepAndroid2: 'Tap the three dots (⋮) at the top right.',
         stepAndroid3:
@@ -362,7 +364,9 @@ const messages = {
         shareText: 'इस लिंक से Nature Pest ऐप इंस्टॉल करें:',
         installIphone: 'iPhone पर इंस्टॉल करें',
         installAndroid: 'Android पर इंस्टॉल करें',
-        installDesktop: 'इस कंप्यूटर पर इंस्टॉल करें',
+        installDesktop: 'डेस्कटॉप ऐप (Windows और Mac)',
+        installDesktopHint:
+            'Start मेन्यू या Dock से अपनी अलग विंडो में खुलता है, किसी भी प्रोग्राम की तरह। वही ऐप, अपने आप अपडेट होता है।',
         installHint: 'लगभग दस सेकंड लगते हैं। ऐप स्टोर की ज़रूरत नहीं।',
         stepAndroid1: 'यह पेज Chrome में खोलें।',
         stepAndroid2: 'ऊपर दाईं ओर तीन बिंदु (⋮) दबाएँ।',
@@ -568,7 +572,9 @@ const messages = {
         shareText: 'या लिंकवरून Nature Pest ॲप इन्स्टॉल करा:',
         installIphone: 'iPhone वर इन्स्टॉल करा',
         installAndroid: 'Android वर इन्स्टॉल करा',
-        installDesktop: 'या संगणकावर इन्स्टॉल करा',
+        installDesktop: 'डेस्कटॉप ॲप (Windows आणि Mac)',
+        installDesktopHint:
+            'Start मेनू किंवा Dock मधून स्वतःच्या विंडोत उघडते, कोणत्याही प्रोग्रामसारखे. तेच ॲप, आपोआप अपडेट होते.',
         installHint: 'सुमारे दहा सेकंद लागतात. ॲप स्टोअरची गरज नाही.',
         stepAndroid1: 'हे पेज Chrome मध्ये उघडा.',
         stepAndroid2: 'वर उजवीकडे तीन ठिपके (⋮) दाबा.',

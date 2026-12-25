@@ -16,6 +16,11 @@ class GetAppController extends Controller
     public function __invoke(Request $request): Response
     {
         $apkUrl = trim((string) config('naturepest.android.apk_url'));
+        $apkPath = (string) config('naturepest.android.apk_path');
+
+        if ($apkUrl === '' && $apkPath !== '' && is_file(public_path($apkPath))) {
+            $apkUrl = rtrim((string) config('app.url'), '/').'/'.ltrim($apkPath, '/');
+        }
 
         return Inertia::render('get-app', [
             'siteUrl' => rtrim((string) config('app.url'), '/'),

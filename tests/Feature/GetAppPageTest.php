@@ -29,6 +29,8 @@ class GetAppPageTest extends TestCase
 
         config()->set('app.url', 'https://admin.example.test');
         config()->set('naturepest.android.apk_url', '');
+        config()->set('naturepest.android.apk_path', 'downloads/does-not-exist.apk');
+        config()->set('naturepest.android.sha256_fingerprints', []);
 
         $this->actingAs($technician)->get('/get-app')
             ->assertOk()
@@ -46,5 +48,12 @@ class GetAppPageTest extends TestCase
                 ->where('android.apkUrl', 'https://github.com/example/releases/latest/download/app.apk')
                 ->where('android.verified', true));
 
+        // Without an explicit URL the app offers its own copy as soon as the file is in public/.
+        config()->set('naturepest.android.apk_url', '');
+        config()->set('naturepest.android.apk_path', 'robots.txt');
+
+        $this->actingAs($technician)->get('/get-app')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('android.apkUrl', 'https://admin.example.test/robots.txt'));
     }
 }

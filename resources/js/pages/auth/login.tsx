@@ -1,6 +1,5 @@
-import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
-import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -17,47 +16,12 @@ type Props = {
     canResetPassword: boolean;
 };
 
-const languageLabels: Record<string, string> = {
-    en: 'English',
-    hi: 'हिंदी',
-    mr: 'मराठी',
-};
-
 export default function Login({ status, canResetPassword }: Props) {
-    const { t, locale } = useTranslation();
-    const { supportedLocales } = usePage().props;
+    const { t } = useTranslation();
 
     return (
         <>
             <Head title={t('signIn')} />
-
-            <PasskeyVerify />
-
-            <div
-                className="mb-5 flex flex-wrap items-center gap-2"
-                role="group"
-                aria-label={t('language')}
-            >
-                {Object.keys(supportedLocales).map((code) => (
-                    <Button
-                        key={code}
-                        type="button"
-                        size="sm"
-                        variant={locale === code ? 'default' : 'outline'}
-                        className="min-h-10 rounded-full px-4"
-                        aria-pressed={locale === code}
-                        onClick={() =>
-                            router.patch(
-                                '/locale',
-                                { locale: code },
-                                { preserveScroll: true },
-                            )
-                        }
-                    >
-                        {languageLabels[code] ?? supportedLocales[code]}
-                    </Button>
-                ))}
-            </div>
 
             <Form
                 {...store.form()}

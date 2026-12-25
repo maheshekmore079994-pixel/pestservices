@@ -6,13 +6,32 @@ Owner: office administrator with access to the GitHub repository. Read `install-
 
 The Android app is the same web app, wrapped so it installs like any other app. The wrapper lives in the `android/` folder of the repository. It has no screens of its own: it opens `https://admin.naturepestservices.com` full screen in Chrome's engine, so every update to the website reaches the app immediately and nothing has to be re-published.
 
-There are three ways to get it on a phone. Use the first until you have a signing key.
+There are three ways to get it on a phone.
 
-| Way                                | Who it suits                                | What you need                                                    |
-| ---------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| **A. Install from Chrome** (today) | Any phone, no files to send                 | Nothing. Follow `install-on-phone.md`.                           |
-| **B. Test APK from GitHub**        | Trying the app icon on a few company phones | Access to the repository's _Actions_ tab                         |
-| **C. Signed release / Play Store** | Rolling out to the whole team               | A signing key (once) and a Play Console account (₹ one-time fee) |
+| Way                                   | Who it suits                                | What you need                                                        |
+| ------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
+| **A. Install from Chrome**            | Any phone, no files to send                 | Nothing. Follow `install-on-phone.md`.                               |
+| **A2. Download from "Get the app"**   | Any phone; the file comes from our own site | Nothing. The signed APK ships with every release (see below).        |
+| **B. Test APK from GitHub**           | Trying a change to the wrapper itself       | Access to the repository's _Actions_ tab                             |
+| **C. Signed release / Play Store**    | Publishing on Play                          | The signing key (exists) and a Play Console account (₹ one-time fee) |
+
+## A2. The APK that ships with the website (current setup, 2026-12-25)
+
+A signed release APK is committed at `public/downloads/naturepest-field.apk` (version code 1001, 703 KB), so every `bash deploy.sh` puts it on the server and the **Get the app** page shows **Download Android app** automatically: no GitHub secrets, no `.env` change. The signing-key fingerprint is the default in `config/naturepest.php`, so `/.well-known/assetlinks.json` is correct out of the box and the installed app opens full screen.
+
+The wrapper almost never needs rebuilding: it only opens the website, so website changes reach it instantly. Rebuild it only when something under `android/` changes (icon, name, domain). To rebuild on this machine (JDK 17+, Android command-line tools with `platforms;android-34` and `build-tools;34.0.0`, Gradle 8.9):
+
+```bash
+cd android
+export ANDROID_KEYSTORE_FILE=F:/Mahesh/naturepest-android-signing/naturepest-release.jks
+export ANDROID_KEY_ALIAS=naturepest
+export ANDROID_KEYSTORE_PASSWORD="$(cat F:/Mahesh/naturepest-android-signing/keystore-password.txt)"
+export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+gradle assembleRelease -PversionCode=1002 -PversionName=1.0.2   # one higher than the current file
+cp app/build/outputs/apk/release/app-release.apk ../public/downloads/naturepest-field.apk
+```
+
+Always raise the version code, otherwise phones refuse the update. Commit the file, push, and deploy as usual. CI builds (section C) use version codes 1000 + run number, so they also install over the committed file.
 
 ## B. Get a test APK
 
@@ -48,22 +67,22 @@ Run the **android** workflow again (Actions → android → Run workflow). With 
 
 `https://github.com/maheshekmore079994-pixel/pestservices/releases/latest/download/naturepest-field.apk`
 
-Every run raises the version automatically (the version code is the workflow run number), so a newer APK always installs over an older one.
+Every run raises the version automatically (the version code is 1000 + the workflow run number), so a newer APK always installs over an older one.
 
 ### 3. Tell the website about the key and the download
 
-1. On the server, set in `.env` (the fingerprint is in `sha256-fingerprint.txt` in the signing folder):
+1. Nothing is needed for the key that exists today: its fingerprint is the default in `config/naturepest.php` and the APK is served from `/downloads/naturepest-field.apk`. Only override in `.env` when the key or the download location changes:
 
     ```
     NATUREPEST_ANDROID_PACKAGE=com.naturepestservices.field
-    NATUREPEST_ANDROID_FINGERPRINTS=AB:CD:...
-    NATUREPEST_ANDROID_APK_URL=https://github.com/maheshekmore079994-pixel/pestservices/releases/latest/download/naturepest-field.apk
+    NATUREPEST_ANDROID_FINGERPRINTS=AB:CD:...          # comma separated when there are several keys
+    NATUREPEST_ANDROID_APK_URL=https://...             # e.g. the GitHub release link above
     ```
 
     then `bash deploy.sh` (or `php artisan config:cache`).
 
 2. Check `https://admin.naturepestservices.com/.well-known/assetlinks.json` in a browser: it must show the package name and the fingerprint. From then on the installed app opens full screen without a browser bar.
-3. Open **Get the app** in the application (user menu, or the sidebar entry). The **Download Android app** button now appears for everyone, with the install steps. Without `NATUREPEST_ANDROID_APK_URL` the page shows only the browser install, which is the same app.
+3. Open **Get the app** in the application (user menu, or the sidebar entry). The **Download Android app** button appears for everyone, with the install steps. It disappears only if neither `NATUREPEST_ANDROID_APK_URL` nor the committed file exists.
 
 If you publish through Play **App Signing** (recommended), Google re-signs the bundle with its own key. Copy the **App signing key certificate** SHA-256 from Play Console → _Setup → App integrity_ and add it to `NATUREPEST_ANDROID_FINGERPRINTS`, comma separated after your upload key.
 

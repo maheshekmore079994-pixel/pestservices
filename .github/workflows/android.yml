@@ -31,10 +31,18 @@ jobs:
           persist-credentials: false
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
+      # The runner image does not always carry platform 34; install exactly what app/build.gradle needs.
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -51,7 +59,8 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
+        # Version codes start at 1000 so a CI build always upgrades the APK committed under public/downloads (1001+).
+        run: gradle --no-daemon --stacktrace assembleDebug -PversionCode=$((1000 + ${{ github.run_number }})) -PversionName=1.0.${{ github.run_number }}
 
       - name: Build signed release bundle
         if: env.HAS_KEYSTORE == 'true'
@@ -60,7 +69,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon bundleRelease assembleRelease -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
+        run: gradle --no-daemon bundleRelease assembleRelease -PversionCode=$((1000 + ${{ github.run_number }})) -PversionName=1.0.${{ github.run_number }}
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

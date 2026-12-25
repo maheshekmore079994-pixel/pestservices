@@ -36,23 +36,6 @@ import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 import { useTranslation } from '@/lib/i18n';
 
-function LedgerSeal() {
-    return (
-        <div className="mx-2 mb-2 rounded-xl border border-sidebar-border bg-sidebar-accent/60 p-3 group-data-[collapsible=icon]:hidden">
-            <div className="flex items-center gap-2">
-                <ShieldCheck className="size-4 text-sidebar-primary" />
-                <p className="text-xs font-semibold text-sidebar-foreground">
-                    Evidence protected
-                </p>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-4 text-sidebar-foreground/70">
-                Stock, visits, approvals and audit events are append-only.
-                Corrections link to the original, never overwrite it.
-            </p>
-        </div>
-    );
-}
-
 export function AppSidebar() {
     const { t } = useTranslation();
     const authorization = usePage().props.authorization;
@@ -351,7 +334,6 @@ export function AppSidebar() {
                 <NavMain items={items} />
             </SidebarContent>
             <SidebarFooter>
-                {!fieldMode && <LedgerSeal />}
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

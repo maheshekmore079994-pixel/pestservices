@@ -47,11 +47,18 @@ return [
         // and the SHA-256 fingerprints of its signing keys are published at /.well-known/assetlinks.json
         // so Android trusts the app to show the site full screen. Several fingerprints: comma separated.
         'package_name' => env('NATUREPEST_ANDROID_PACKAGE', 'com.naturepestservices.field'),
-        // Public download link of the signed APK (shown on the "Get the app" page when set).
+        // Download link of the signed APK shown on the "Get the app" page. Empty: the app serves its own
+        // copy at /downloads/naturepest-field.apk when that file exists (built from android/, see the runbook).
         'apk_url' => env('NATUREPEST_ANDROID_APK_URL', ''),
+        'apk_path' => 'downloads/naturepest-field.apk',
+        // SHA-256 of the release signing key (F:\Mahesh\naturepest-android-signing, outside the repository).
+        // The fingerprint is public by design: it is what the site publishes so Android trusts the app.
         'sha256_fingerprints' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('NATUREPEST_ANDROID_FINGERPRINTS', '')),
+            explode(',', (string) env(
+                'NATUREPEST_ANDROID_FINGERPRINTS',
+                'E5:51:08:47:8E:C4:94:F8:BD:9F:3E:9D:0F:07:BD:A8:3E:52:DE:4C:61:D9:13:85:B8:39:33:84:BB:98:DA:03',
+            )),
         ))),
     ],
     'sync' => [

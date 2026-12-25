@@ -470,3 +470,13 @@ Completed:
 - `docs/runbooks/android-app.md` rewritten for the key, the release link and the in-app page; `NATUREPEST_ANDROID_APK_URL` added to config and `.env.example`.
 
 Next: owner adds the four signing secrets in GitHub, runs the android workflow, then sets the fingerprint and APK URL on the server.
+
+## 2026-12-25 — Android APK shipped with the site, login simplified
+
+Completed:
+
+- Signed release APK (version code 1001) built locally with the release key and committed at `public/downloads/naturepest-field.apk`; served by the app itself, so the **Download Android app** button appears after the next deploy with no secrets or `.env` change. Key fingerprint is the config default, so asset links verify. Android workflow now installs its own SDK packages (platform 34, build-tools 34.0.0) instead of trusting the runner image, and uses version codes 1000 + run number.
+- Login page: passkey button and language pills removed; both live under Settings (Security, Language). Sidebar "Evidence protected" card removed. "Install on this computer" renamed to "Desktop app (Windows and Mac)" with a one-line explanation, in en/hi/mr.
+- Review log: items 5.2 and 8.1 were already delivered; statuses corrected. Open: 8.4 environment gates only.
+
+Next: owner deploys (`bash deploy.sh`), installs the APK on one phone and confirms it opens full screen; then Play Store listing if wanted.

@@ -144,7 +144,11 @@ export default function GetApp({ siteUrl, secure, android }: Props) {
                                   ? t('installAndroid')
                                   : t('installDesktop')}
                         </CardTitle>
-                        <CardDescription>{t('installHint')}</CardDescription>
+                        <CardDescription>
+                            {platform === 'desktop'
+                                ? t('installDesktopHint')
+                                : t('installHint')}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <ol className="space-y-3">
