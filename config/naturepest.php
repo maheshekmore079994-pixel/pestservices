@@ -55,10 +55,9 @@ return [
         // The fingerprint is public by design: it is what the site publishes so Android trusts the app.
         'sha256_fingerprints' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env(
-                'NATUREPEST_ANDROID_FINGERPRINTS',
-                'E5:51:08:47:8E:C4:94:F8:BD:9F:3E:9D:0F:07:BD:A8:3E:52:DE:4C:61:D9:13:85:B8:39:33:84:BB:98:DA:03',
-            )),
+            // An empty .env value (NATUREPEST_ANDROID_FINGERPRINTS=) also means "use the release key".
+            explode(',', (string) (env('NATUREPEST_ANDROID_FINGERPRINTS')
+                ?: 'E5:51:08:47:8E:C4:94:F8:BD:9F:3E:9D:0F:07:BD:A8:3E:52:DE:4C:61:D9:13:85:B8:39:33:84:BB:98:DA:03')),
         ))),
     ],
     'sync' => [
